@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "execution_authorized": false,
+  "same_host_required": true,
+  "scored_trials": [
+    {
+      "sequence": 1,
+      "pair": 1,
+      "interface": "cli",
+      "variant": "A",
+      "case": "pair-01-cli-A"
+    },
+    {
+      "sequence": 2,
+      "pair": 1,
+      "interface": "cli",
+      "variant": "B",
+      "case": "pair-01-cli-B"
+    },
+    {
+      "sequence": 3,
+      "pair": 1,
+      "interface": "gui",
+      "variant": "A",
+      "case": "pair-01-gui-A"
+    },
+    {
+      "sequence": 4,
+      "pair": 1,
+      "interface": "gui",
+      "variant": "B",
+      "case": "pair-01-gui-B"
+    },
+    {
+      "sequence": 5,
+      "pair": 2,
+      "interface": "gui",
+      "variant": "B",
+      "case": "pair-02-gui-B"
+    },
+    {
+      "sequence": 6,
+      "pair": 2,
+      "interface": "gui",
+      "variant": "A",
+      "case": "pair-02-gui-A"
+    },
+    {
+      "sequence": 7,
+      "pair": 2,
+      "interface": "cli",
+      "variant": "B",
+      "case": "pair-02-cli-B"
+    },
+    {
+      "sequence": 8,
+      "pair": 2,
+      "interface": "cli",
+      "variant": "A",
+      "case": "pair-02-cli-A"
+    },
+    {
+      "sequence": 9,
+      "pair": 3,
+      "interface": "cli",
+      "variant": "A",
+      "case": "pair-03-cli-A"
+    },
+    {
+      "sequence": 10,
+      "pair": 3,
+      "interface": "cli",
+      "variant": "B",
+      "case": "pair-03-cli-B"
+    },
+    {
+      "sequence": 11,
+      "pair": 3,
+      "interface": "gui",
+      "variant": "A",
+      "case": "pair-03-gui-A"
+    },
+    {
+      "sequence": 12,
+      "pair": 3,
+      "interface": "gui",
+      "variant": "B",
+      "case": "pair-03-gui-B"
+    },
+    {
+      "sequence": 13,
+      "pair": 4,
+      "interface": "gui",
+      "variant": "B",
+      "case": "pair-04-gui-B"
+    },
+    {
+      "sequence": 14,
+      "pair": 4,
+      "interface": "gui",
+      "variant": "A",
+      "case": "pair-04-gui-A"
+    },
+    {
+      "sequence": 15,
+      "pair": 4,
+      "interface": "cli",
+      "variant": "B",
+      "case": "pair-04-cli-B"
+    },
+    {
+      "sequence": 16,
+      "pair": 4,
+      "interface": "cli",
+      "variant": "A",
+      "case": "pair-04-cli-A"
+    }
+  ]
+}

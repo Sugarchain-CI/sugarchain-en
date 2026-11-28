@@ -1,0 +1,18 @@
+{
+  "status": "reference_only_use_root_review_receipt",
+  "actual_review_receipt": "intel-only-scope-review.json",
+  "baseline": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
+  "candidate": "81cea22f5b64ea541bf13b7947c47c6b55795dc5",
+  "candidate_tree": "5784d9d91c80a28b502bceb9f5aca03e0a8dc686",
+  "exact_changed_guards": {
+    "src/init.cpp": 2,
+    "src/scheduler.cpp": 1,
+    "src/scheduler.h": 1,
+    "src/util/task_runner.h": 1,
+    "src/validationinterface.cpp": 1,
+    "src/validationinterface.h": 1,
+    "src/test/scheduler_tests.cpp": 1
+  },
+  "all_implementation_bodies_unchanged": true,
+  "validation_cpp_unchanged": true
+}

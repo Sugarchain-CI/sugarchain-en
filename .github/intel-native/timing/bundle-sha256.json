@@ -1,0 +1,17 @@
+{
+  "NATIVE_INTEL_AB_PLAN.md": "8e28875d5a5fb71a77e6a1d6eaa19dc0219c88b23eafe9b9677d6e5b807ea060",
+  "en8-regtest-presync.py": "01b1ebcebf9a651f005f7646c8ae30000d7e7aa11bb16ef503addc213f7693bb",
+  "harness-provenance.json": "2c8b15f43f9b782391df3fd9014ade6ad497beba3672c2ae5b528e3508f25b09",
+  "intel-only-scope-review.json": "278aa859437d96362dbd8a32d611b2a8a454068481efa4f20584c4cd079f87f8",
+  "intel-product.patch": "c395262bbf3332b4eb20370d3e80861ab4e83f71b1e9f9a936c44636e6411e29",
+  "intel-source-scope.template.json": "3170dcba7a35795fafb3090c41f8f9877381713f877eafcefc53584224d7f66f",
+  "native-intel-paired.py": "5bbdff1f09336da58c6d349731ab40d114446f4e3ac5639e4ad717d8999bcc75",
+  "pins.template.json": "5ef6f116f78ec4ebf3c744f6161e751622665d457cdcacf6bb4a3bfb7d69d345",
+  "regtest-native-ab.py": "de54572d06b2c2b092b04e38741caa340f3d4ade7487dfac857c176008e419fb",
+  "resource_linux.py": "26a40740e4c927e1cc210fda5887b32eecf2a4f881869915fada52858b12b23a",
+  "resource_macos.py": "35978058c6ce4bb9c4a4ef838d36c39dce7eeec71d2709d0a08748722cd9e643",
+  "resource_metrics.py": "e4f2e41ec321303f0ddefcef9eac5f1277afc34ca70cfc5d573e55008b726814",
+  "resource_windows.py": "8b1e4d457b36ef0893776f4624fafa4f3b20a08c58fff3f46834c1b250203d6d",
+  "sample-owned-macos.py": "37e0c1e26ec730c3cf923c085f8781997699c429cbc678a4b8a0acdb186d8faa",
+  "schedule.json": "d4ee34f9cc2bfbc14b73aca51219af7d61d3ee7af6cf0d4a1b2901997cf39606"
+}

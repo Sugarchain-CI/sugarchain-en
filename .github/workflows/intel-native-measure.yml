@@ -1,0 +1,35 @@
+name: Native Intel macOS paired measurement
+
+on:
+  push:
+    branches:
+      - 'intel-native-ab/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-native-ab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  intel-native-paired:
+    if: github.repository == 'Sugarchain-CI/sugarchain-en'
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out the reviewed measurement inputs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Build matched sources and measure native CLI and Cocoa
+        run: bash .github/intel-native/run-native-intel.sh
+      - name: Preserve bounded results in standard logs and summary
+        if: always()
+        run: python3 .github/intel-native/emit-native-results.py "${RUNNER_TEMP}/intel-native-ab"

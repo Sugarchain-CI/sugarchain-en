@@ -1,0 +1,100 @@
+diff --git a/src/init.cpp b/src/init.cpp
+index 3e2f4ac1aef56a47ccbfe927825ae0747f09fe30..5de22c9f9dcb2ccf9b8d0b9784a1e07a715a2c28 100644
+--- a/src/init.cpp
++++ b/src/init.cpp
+@@ -329,7 +329,7 @@ void Shutdown(NodeContext& node)
+     // the scheduler. After this point, SyncWithValidationInterfaceQueue() should not be called anymore
+     // as this would prevent the shutdown from completing.
+     if (node.scheduler) node.scheduler->stop();
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+     if (node.validation_signals) node.validation_signals->StopBackgroundCallbacks();
+ #endif
+ 
+@@ -1509,7 +1509,7 @@ bool AppInitMain(NodeContext& node, interfaces::BlockAndHeaderTipInfo* tip_info)
+     }
+ 
+     assert(!node.validation_signals);
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+     node.validation_signals = std::make_unique<ValidationSignals>(std::make_unique<ValidationTaskRunner>());
+ #else
+     node.validation_signals = std::make_unique<ValidationSignals>(std::make_unique<SerialTaskRunner>(scheduler));
+diff --git a/src/scheduler.cpp b/src/scheduler.cpp
+index c3545ea06a0b6533dced6f9df58aae19ecb3c8f6..bd2f6d9860424fd921f36a5609b0bf9d28566140 100644
+--- a/src/scheduler.cpp
++++ b/src/scheduler.cpp
+@@ -331,7 +331,7 @@ bool SerialTaskRunner::waitForPendingAtMost(size_t limit)
+ }
+ #endif
+ 
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+ ValidationTaskRunner::ValidationTaskRunner() : m_worker{[this] { Run(/*drain=*/false); }} {}
+ 
+ ValidationTaskRunner::~ValidationTaskRunner()
+diff --git a/src/scheduler.h b/src/scheduler.h
+index c9b9e0820972f2ce2ad38d91e9ebfbdd3013e091..3e14e0c9129f02796219546dde0e357016d3ab7c 100644
+--- a/src/scheduler.h
++++ b/src/scheduler.h
+@@ -193,7 +193,7 @@ public:
+ #endif
+ };
+ 
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+ /** A single background worker for the ordered validation callback queue. */
+ class ValidationTaskRunner final : public util::TaskRunnerInterface
+ {
+diff --git a/src/test/scheduler_tests.cpp b/src/test/scheduler_tests.cpp
+index 5864c2b8aeb806a4351a3403b13fdfdf5e260149..5d9cc19cfed7cfd2a69df1f4d0c030cc5adac214 100644
+--- a/src/test/scheduler_tests.cpp
++++ b/src/test/scheduler_tests.cpp
+@@ -295,7 +295,7 @@ BOOST_AUTO_TEST_CASE(scheduler_due_tasks_respect_immediate_shutdown)
+ }
+ #endif
+ 
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+ BOOST_AUTO_TEST_CASE(validation_worker_capacity_and_shutdown)
+ {
+     ValidationTaskRunner runner;
+diff --git a/src/util/task_runner.h b/src/util/task_runner.h
+index 448119aa06e6234e074c47d4df54cf39c05f6523..d9315ab58790bad604b7cc75ef9b90a51d815931 100644
+--- a/src/util/task_runner.h
++++ b/src/util/task_runner.h
+@@ -21,7 +21,7 @@ class TaskRunnerInterface
+ public:
+     virtual ~TaskRunnerInterface() = default;
+ 
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+     /** Stop the background worker before the caller flushes remaining tasks. */
+     virtual void stop() {}
+ #endif
+diff --git a/src/validationinterface.cpp b/src/validationinterface.cpp
+index 4e9448149997fc703d4b5a1c0147378bcc59e822..871104102aa123ba2219e0ab12977bdca350222f 100644
+--- a/src/validationinterface.cpp
++++ b/src/validationinterface.cpp
+@@ -97,7 +97,7 @@ public:
+ ValidationSignals::ValidationSignals(std::unique_ptr<util::TaskRunnerInterface> task_runner)
+     : m_internals{std::make_unique<ValidationSignalsImpl>(std::move(task_runner))} {}
+ 
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+ ValidationSignals::~ValidationSignals()
+ {
+     StopBackgroundCallbacks();
+diff --git a/src/validationinterface.h b/src/validationinterface.h
+index d20cb25da5ec04e82ee9e31d6be40346668427bc..8b42a75f256792d6aca1ad1d25f4e3fb5ac459fc 100644
+--- a/src/validationinterface.h
++++ b/src/validationinterface.h
+@@ -178,7 +178,7 @@ public:
+     /** Call any remaining callbacks on the calling thread */
+     void FlushBackgroundCallbacks();
+ 
+-#if defined(__APPLE__) && defined(__aarch64__)
++#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+     /** Stop the background dispatcher before tearing down validation subscribers. */
+     void StopBackgroundCallbacks();
+ #endif

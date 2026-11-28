@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "baseline": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
+  "changes_only_existing_guard_substitution": true,
+  "only_new_platform": "Intel macOS",
+  "apple_arm_linux_windows_guard_behavior_unchanged": true,
+  "intel_backpressure_zero_unchanged": true,
+  "files": [
+    {
+      "file": "src/init.cpp",
+      "changed_guards": 2,
+      "candidate_sha256": "926d485aafc7f873c9075c692b2f71e3b62f47e81314dfa3e3894e15d8d31e84"
+    },
+    {
+      "file": "src/scheduler.cpp",
+      "changed_guards": 1,
+      "candidate_sha256": "0d38eb026b8aa78406f2d060169a403eb123a06544d8a101b552cb8c51efcf2f"
+    },
+    {
+      "file": "src/scheduler.h",
+      "changed_guards": 1,
+      "candidate_sha256": "0ead5803d29a3dec785c4129ba48060945f6521793abc6596e588f46908943b1"
+    },
+    {
+      "file": "src/util/task_runner.h",
+      "changed_guards": 1,
+      "candidate_sha256": "57df8dba38d0762d462fe28bcdf38384611e1aaccd9dc5c5b0a21696ad1f8c66"
+    },
+    {
+      "file": "src/validationinterface.cpp",
+      "changed_guards": 1,
+      "candidate_sha256": "4e530394a292a9a349af7b16c34f6afc61d2a2d7a48aa53fa39f009c4ffcbcfe"
+    },
+    {
+      "file": "src/validationinterface.h",
+      "changed_guards": 1,
+      "candidate_sha256": "4cf1bd1b4fb5fde19cfa87c7a4908b218b06ff81e66066812faebea7eaa01da7"
+    },
+    {
+      "file": "src/test/scheduler_tests.cpp",
+      "changed_guards": 1,
+      "candidate_sha256": "22fe35af6b1bb737ef88f00b2296ae9f8d4847445ff0e96f66c418c414fbdee2"
+    }
+  ]
+}
