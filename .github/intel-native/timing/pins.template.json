@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "execution_authorized": false,
+  "variants": {
+    "A": {
+      "label": "fresh-En12-baseline",
+      "source": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
+      "tree": "a1c24722ca83e284a2215d7b660987aa210f5314",
+      "build_profile": {
+        "compiler": null,
+        "sdk_sha256": null,
+        "dependencies_sha256": null,
+        "optimization": "-O3; ThinLTO",
+        "link_flags": null,
+        "deployment_target": "14.0",
+        "qt_profile": "static Qt 6.8.3; native Cocoa"
+      },
+      "cli": {
+        "member": null,
+        "executable_sha256": null,
+        "archive": null,
+        "archive_sha256": null
+      },
+      "gui": {
+        "member": null,
+        "executable_sha256": null,
+        "archive": null,
+        "archive_sha256": null
+      }
+    },
+    "B": {
+      "label": "Intel-callback-turn-cap16-candidate",
+      "source": "91b52b9bc3abef870b1b9f07538acbc60e1012be",
+      "tree": "ba4896784f8e77426617ac3b65ab14d65a6e00f0",
+      "build_profile": {
+        "compiler": null,
+        "sdk_sha256": null,
+        "dependencies_sha256": null,
+        "optimization": "-O3; ThinLTO",
+        "link_flags": null,
+        "deployment_target": "14.0",
+        "qt_profile": "static Qt 6.8.3; native Cocoa"
+      },
+      "cli": {
+        "member": null,
+        "executable_sha256": null,
+        "archive": null,
+        "archive_sha256": null
+      },
+      "gui": {
+        "member": null,
+        "executable_sha256": null,
+        "archive": null,
+        "archive_sha256": null
+      }
+    }
+  },
+  "sender": {
+    "label": "v31.1.2-en.12",
+    "source": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
+    "executable_sha256": null,
+    "archive_sha256": null
+  },
+  "source_scope": {
+    "receipt": "batch-source-scope.json",
+    "receipt_sha256": "3c1ca0502c47451d4808bd765fbb046e4e418b225df18959d2e7bf4f8261671d",
+    "patch": "batch-candidate.patch",
+    "patch_sha256": "1602cdcd34cf08ca7360f691f70a02454d31677be7a2df78ba2579cc30409cb4"
+  },
+  "fixture_sha256": "93dd96da0a4cefa7895639f8aa64e10daf04b6f57b01e7299fd76e7b7bb5e1a6"
+}

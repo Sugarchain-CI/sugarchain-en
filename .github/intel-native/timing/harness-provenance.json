@@ -1,0 +1,13 @@
+{
+  "original_adapter": "/home/ak/.cache/codex-tmp/20261128T150733-16884b977b5e/.github/en10-native-regtest/common/regtest-normal.py",
+  "original_adapter_sha256": "02fa87aaccb2ba5556bd6e1b01ac67cdf2f785d2e161cf95e14df4637f56a3a4",
+  "copied_adapter_sha256": "de54572d06b2c2b092b04e38741caa340f3d4ade7487dfac857c176008e419fb",
+  "changes": [
+    "Independent sender source pin",
+    "Explicit runtime label instead of En.10 literal",
+    "No scoring, workload, flags, endpoint, correctness, or timeout changes"
+  ],
+  "unchanged_common": "/home/ak/.cache/codex-tmp/20261128T150733-16884b977b5e/.github/en10-native-regtest/common/en8-regtest-presync.py",
+  "resources": "/home/ak/.cache/codex-tmp/20261128T150733-16884b977b5e/.github/en10-native-regtest/common/resource_metrics.py",
+  "resource_macos": "/home/ak/.cache/codex-tmp/20261128T150733-16884b977b5e/.github/en10-native-regtest/common/resource_macos.py"
+}

@@ -1,0 +1,33 @@
+{
+  "status": "passed",
+  "baseline": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
+  "baseline_tree": "a1c24722ca83e284a2215d7b660987aa210f5314",
+  "source": "91b52b9bc3abef870b1b9f07538acbc60e1012be",
+  "tree": "ba4896784f8e77426617ac3b65ab14d65a6e00f0",
+  "worktree": "/home/ak/.cache/codex-tmp/20261129T112335-552aa9bc5e41/source",
+  "product_files": [
+    "src/scheduler.cpp"
+  ],
+  "test_files": [
+    "src/test/scheduler_tests.cpp"
+  ],
+  "only_new_platform": "Intel macOS",
+  "product_exact_change": "existing Intel-guarded callback turn cap8\u219216 plus comment",
+  "deadline_stop_fifo_watermark_unchanged": true,
+  "other_platforms_unchanged": true,
+  "worker_candidate_changes_absent": true,
+  "patch_sha256": "1602cdcd34cf08ca7360f691f70a02454d31677be7a2df78ba2579cc30409cb4",
+  "files": {
+    "src/scheduler.cpp": {
+      "baseline_sha256": "1dc7c775cd41587826aab8693f3b21f6ae5278d33713f5b4c5ee877f3299bf0e",
+      "candidate_sha256": "89b4a056f3dd9e452c038b02f100eb0c5fd5236386ec5cf5c8633714a73d7e70"
+    },
+    "src/test/scheduler_tests.cpp": {
+      "baseline_sha256": "ecce3e1bfbaff0b605a8e4877bef84e31b3005e0faf2602fca9a4c18127b0991",
+      "candidate_sha256": "35ef2d31c350890b3793b645b6822609bca4a1f2a91bc11ddeb34dd6538b26e1"
+    }
+  },
+  "performance_verified": false,
+  "original_root_review_sha256": "ad73fff86581f4e916a2fb1d3108dc83e3e92a12b4b55fb873db74862efce55e",
+  "file_hash_evidence": "Baseline file bytes matched retained immutable En.12 source; candidate file bytes matched root review. No Git operation used."
+}
