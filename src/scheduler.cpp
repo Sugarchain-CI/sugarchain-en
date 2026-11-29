@@ -265,8 +265,8 @@ void SerialTaskRunner::ProcessQueue()
     callback();
 #if defined(__APPLE__) && defined(__x86_64__)
     callback = {};
-    // Share each scheduler turn among ready callbacks without starving other tasks.
-    for (size_t processed{1}; processed < 8; ++processed) {
+    // Amortize short callback bursts while preserving the deadline for other tasks.
+    for (size_t processed{1}; processed < 16; ++processed) {
         if (std::chrono::steady_clock::now() >= deadline || m_scheduler.StopRequested()) break;
         std::function<void()> next;
         {

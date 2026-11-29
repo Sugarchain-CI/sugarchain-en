@@ -372,6 +372,47 @@ BOOST_AUTO_TEST_CASE(serial_callbacks_resume_after_exception_and_stop)
 }
 
 #if defined(__APPLE__) && defined(__x86_64__)
+BOOST_AUTO_TEST_CASE(serial_callbacks_yield_to_ready_scheduler_tasks)
+{
+    constexpr int queued_callbacks{32};
+    CScheduler scheduler;
+    SerialTaskRunner runner{scheduler};
+    std::vector<int> order;
+    size_t callbacks_before_other_task{queued_callbacks};
+    std::promise<void> first_started, release_first, drained;
+    auto first_ready{first_started.get_future()};
+    auto gate{release_first.get_future()};
+    auto finished{drained.get_future()};
+
+    runner.insert([&] {
+        first_started.set_value();
+        gate.wait();
+    });
+    for (int i{1}; i <= queued_callbacks; ++i) {
+        runner.insert([&, i] {
+            order.push_back(i);
+            if (i == queued_callbacks) drained.set_value();
+        });
+    }
+    std::thread worker{[&] { scheduler.serviceQueue(); }};
+    const auto wake_status{first_ready.wait_for(5s)};
+    scheduler.scheduleFromNow([&] { callbacks_before_other_task = order.size(); }, 0ms);
+    // Expire the callback turn while its first callback is held. Increasing the
+    // burst limit must not postpone an already ready task past this deadline.
+    std::this_thread::sleep_for(2ms);
+    release_first.set_value();
+    const auto drain_status{finished.wait_for(5s)};
+    scheduler.stop();
+    worker.join();
+    runner.flush();
+
+    BOOST_CHECK(wake_status == std::future_status::ready);
+    BOOST_CHECK(drain_status == std::future_status::ready);
+    BOOST_CHECK_EQUAL(callbacks_before_other_task, 0U);
+    BOOST_REQUIRE_EQUAL(order.size(), queued_callbacks);
+    for (size_t i{0}; i < order.size(); ++i) BOOST_CHECK_EQUAL(order[i], i + 1);
+}
+
 BOOST_AUTO_TEST_CASE(serial_callbacks_wake_append_and_drain)
 {
     constexpr int queued_callbacks{1024};
