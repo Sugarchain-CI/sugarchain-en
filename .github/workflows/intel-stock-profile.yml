@@ -1,0 +1,32 @@
+name: Published Intel macOS GUI diagnostic
+
+on:
+  push:
+    branches:
+      - 'intel-stock-profile/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-stock-profile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  intel-stock-profile:
+    if: github.repository == 'Sugarchain-CI/sugarchain-en'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out the reviewed diagnostic inputs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Profile the published native Cocoa app without compiling
+        run: bash .github/intel-stock-profile/run-stock-intel.sh
+      - name: Preserve bounded diagnostic evidence in ordinary logs
+        if: always()
+        run: python3 .github/intel-stock-profile/stock-diagnostic.py emit "${RUNNER_TEMP}/intel-stock-profile"

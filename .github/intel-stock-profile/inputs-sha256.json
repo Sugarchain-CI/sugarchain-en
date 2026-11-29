@@ -1,0 +1,15 @@
+{
+  "fixture/fixture-info.json": "10ebd0e14f78ce034c26d1c3d187eb20a3734f3f24b9a69debb69c813c7099a8",
+  "fixture/regtest-100000.dat.gz": "70d6a0822f479904bd9be2af530471669a337ec163c788c7acde93965420ab3b",
+  "frozen/en8-regtest-presync.py": "01b1ebcebf9a651f005f7646c8ae30000d7e7aa11bb16ef503addc213f7693bb",
+  "frozen/native-intel-paired.py": "5bbdff1f09336da58c6d349731ab40d114446f4e3ac5639e4ad717d8999bcc75",
+  "frozen/regtest-native-ab.py": "de54572d06b2c2b092b04e38741caa340f3d4ade7487dfac857c176008e419fb",
+  "frozen/resource_linux.py": "26a40740e4c927e1cc210fda5887b32eecf2a4f881869915fada52858b12b23a",
+  "frozen/resource_macos.py": "35978058c6ce4bb9c4a4ef838d36c39dce7eeec71d2709d0a08748722cd9e643",
+  "frozen/resource_metrics.py": "e4f2e41ec321303f0ddefcef9eac5f1277afc34ca70cfc5d573e55008b726814",
+  "frozen/resource_windows.py": "8b1e4d457b36ef0893776f4624fafa4f3b20a08c58fff3f46834c1b250203d6d",
+  "frozen/sample-owned-macos.py": "37e0c1e26ec730c3cf923c085f8781997699c429cbc678a4b8a0acdb186d8faa",
+  "run-stock-intel.sh": "7cdc5fa2e2401df03f6df814a0b5e32f5656108f3eb77a540795901ded277093",
+  "stage-lib.sh": "95c972b5c6e970527c3fe5d73b1d60ccdda388b80bec0c3dd759d0793c111822",
+  "stock-diagnostic.py": "45bfc880aefc30eeda772149eff9c5b04ffd5185a1b244f85d9f08437dedc7a6"
+}
