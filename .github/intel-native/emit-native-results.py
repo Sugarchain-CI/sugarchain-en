@@ -10,7 +10,7 @@ root = Path(sys.argv[1])
 summary = ["# Native Intel macOS paired measurement", "",
            "Matched native Xcode builds; published En.12 is the independent sender.",
            "100,000-block Regtest samples do not predict total Mainnet IBD hours.", ""]
-for name in ("source-scope.json", "input-identity.json", "build-profile.json",
+for name in ("host-receipt.json", "acceptance-criteria.json", "source-scope.json", "qt-inventory.json", "input-identity.json", "build-profile.json",
              "configure-A-verified.json", "configure-B-verified.json",
              "build-A-verified.json", "build-B-verified.json", "pins.json"):
     path = root / name

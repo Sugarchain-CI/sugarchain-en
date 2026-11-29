@@ -4,7 +4,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
+import re
 import shlex
+import shutil
+import struct
 import subprocess
 import sys
 
@@ -67,6 +71,109 @@ def write(path, data):
     Path(path).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
+def static_archive_identity(path):
+    """Inspect every non-index ar member without relying on a library suffix."""
+    path = Path(path)
+    total_size = path.stat().st_size
+    objects = indexes = 0
+    with path.open("rb") as stream:
+        require(stream.read(8) == b"!<arch>\n", "Expected an ar static archive: " + str(path))
+        while stream.tell() < total_size:
+            header = stream.read(60)
+            require(len(header) == 60 and header[-2:] == b"`\n", "Malformed archive member header")
+            name = header[:16].decode("ascii").strip()
+            size = int(header[48:58])
+            start = stream.tell()
+            end = start + size
+            require(end <= total_size, "Archive member exceeds file size")
+            if name.startswith("#1/"):
+                length = int(name[3:])
+                require(0 < length <= size and length <= 4096, "Invalid BSD archive member name")
+                name = stream.read(length).decode("utf-8", errors="strict").rstrip("\0")
+            if name in ("/", "//", "/SYM64/", "__.SYMDEF", "__.SYMDEF SORTED", "__.SYMDEF_64", "__.SYMDEF_64 SORTED"):
+                indexes += 1
+            else:
+                payload = stream.read(16)
+                endian = {b"\xcf\xfa\xed\xfe": "<", b"\xfe\xed\xfa\xcf": ">"}.get(payload[:4])
+                require(endian is not None and len(payload) == 16, "Archive member is not a 64-bit Mach-O object: " + name)
+                _, cpu_type, _, file_type = struct.unpack(endian + "IiiI", payload)
+                require(cpu_type == 0x01000007, "Archive contains a non-x86_64 member: " + name)
+                require(file_type == 1, "Archive contains non-MH_OBJECT code: " + name)
+                objects += 1
+            stream.seek(end + (size % 2))
+        require(stream.tell() == total_size, "Unexpected archive trailing data")
+    require(objects > 0, "Archive contains no Mach-O objects")
+    return {"sha256": digest(path), "bytes": total_size, "object_members": objects,
+            "index_members": indexes, "architecture": "x86_64", "file_type": "MH_OBJECT", "container": "ar"}
+
+
+def qt_module_identity(prefix, name):
+    root = prefix.resolve(strict=True)
+    module = "Qt6" + name
+    directory = prefix / "lib/cmake" / module
+    targets = directory / (module + "Targets.cmake")
+    release = directory / (module + "Targets-release.cmake")
+    require(targets.is_file() and release.is_file(), "Qt imported target metadata missing: " + name)
+    require(re.search(r"add_library\(Qt6::" + name + r"\s+STATIC\s+IMPORTED\)", targets.read_text()),
+            "Qt target is not STATIC IMPORTED: " + name)
+    matches = re.findall(r'IMPORTED_LOCATION_RELEASE\s+"([^"\n]+)"', release.read_text())
+    require(len(matches) == 1, "Expected one release archive location: " + name)
+    location = matches[0].replace("${_IMPORT_PREFIX}", str(prefix))
+    require("$" not in location, "Unresolved Qt archive location")
+    archive = Path(location).resolve(strict=True)
+    require(archive.is_relative_to(root), "Qt imported location escapes the shared dependency prefix")
+    allowed = [prefix / "lib" / ("libQt6" + name + ".a"),
+               prefix / "lib" / ("Qt" + name + ".framework") / "Versions/A" / ("Qt" + name),
+               prefix / "lib" / ("Qt" + name + ".framework") / ("Qt" + name)]
+    require(any(path.exists() and path.resolve() == archive for path in allowed), "Unexpected Qt static installation layout")
+    return {"path": str(archive.relative_to(root)), "imported_type": "STATIC",
+            "framework": bool(re.search(r"FRAMEWORK\s+(?:1|TRUE|ON)", targets.read_text())),
+            **static_archive_identity(archive)}
+
+
+def qt_inventory(work, prefix):
+    report = {"prefix": str(prefix), "prefix_exists": prefix.is_dir(), "modules": {},
+              "toolchain_exists": (prefix / "toolchain.cmake").is_file()}
+    for name in ("Core", "Gui", "Widgets"):
+        try:
+            report["modules"][name] = {"status": "passed", **qt_module_identity(prefix, name)}
+        except (OSError, ValueError, RuntimeError) as exc:
+            report["modules"][name] = {"status": "failed", "error": str(exc)}
+    version_files = list((prefix / "lib/cmake/Qt6Core").glob("*ConfigVersion*.cmake"))
+    report["qt_6_8_3_metadata"] = any("6.8.3" in path.read_text() for path in version_files)
+    report["installed_lib_entries"] = sorted(path.name for path in (prefix / "lib").glob("Qt*.framework"))[:16]
+    toolchain = prefix / "toolchain.cmake"
+    if toolchain.is_file():
+        report["toolchain_sha256"] = digest(toolchain)
+        report["toolchain_compiler_lines"] = [line.strip() for line in toolchain.read_text().splitlines()
+            if line.strip().startswith(("set(CMAKE_C_COMPILER ", "set(CMAKE_CXX_COMPILER ", "set(CMAKE_AR "))][:6]
+    write(work / "qt-inventory.json", report)
+    print("INTEL_NATIVE_QT_INVENTORY_JSON=" + json.dumps(report, separators=(",", ":")), flush=True)
+    require(all(module["status"] == "passed" for module in report["modules"].values()), "Static Qt archive inspection failed; see inventory")
+    require(report["qt_6_8_3_metadata"], "Expected Qt 6.8.3")
+    return report
+
+
+def host_receipt(work):
+    require(platform.system() == "Darwin" and platform.machine() == "x86_64", "Native Intel macOS host required")
+    report = {"platform": platform.platform(), "uname_arch": command("/usr/bin/uname", "-m"),
+              "sw_vers": command("/usr/bin/sw_vers"), "xcode": command("/usr/bin/xcodebuild", "-version"),
+              "sysctl": {}, "runner_image": os.environ.get("ImageVersion"),
+              "run_id": os.environ.get("GITHUB_RUN_ID"), "free_disk_bytes": shutil.disk_usage(work).free}
+    for key in ("hw.model", "machdep.cpu.brand_string", "hw.logicalcpu", "hw.physicalcpu", "hw.memsize", "sysctl.proc_translated"):
+        probe = subprocess.run(["/usr/sbin/sysctl", "-n", key], text=True, capture_output=True)
+        report["sysctl"][key] = {"returncode": probe.returncode, "value": probe.stdout.strip(),
+                                 "error": probe.stderr.strip()[:160] if probe.returncode else None}
+    require(report["sysctl"]["sysctl.proc_translated"]["value"] != "1", "Translated execution is not allowed")
+    write(work / "host-receipt.json", report)
+    write(work / "acceptance-criteria.json", {
+        "declared_before_timing": True, "require_all_unit_tests_and_correctness_cases_pass": True,
+        "gui_median_reduction_min_percent": 5, "gui_faster_pairs_min": 3, "gui_total_pairs": 4,
+        "cli_median_regression_max_percent": 5, "otherwise": "inconclusive; do not merge based on this measurement",
+        "mainnet_hour_projection_permitted": False})
+    print("INTEL_NATIVE_HOST_JSON=" + json.dumps(report, separators=(",", ":")), flush=True)
+
+
 def scope(work, timing):
     roots = [work / "sources" / label for label in ("A", "B")]
     files = [set(command("git", "-C", str(root), "ls-files").splitlines()) for root in roots]
@@ -92,12 +199,9 @@ def scope(work, timing):
 
 
 def inputs(work, sdk, prefix, cc, cxx):
+    inventory = qt_inventory(work, prefix)
     sdk_identity = tree_identity(sdk)
     dependency_identity = tree_identity(prefix)
-    for name in ("Core", "Gui", "Widgets"):
-        require((prefix / "lib" / ("libQt6" + name + ".a")).is_file(), "Static Qt library missing: " + name)
-    version_files = list((prefix / "lib/cmake/Qt6Core").glob("*ConfigVersion*.cmake"))
-    require(any('6.8.3' in p.read_text() for p in version_files), "Expected Qt 6.8.3")
     profile = {
         "compiler": {"version": command(str(cc), "--version"), "c_sha256": digest(cc),
                      "cxx_sha256": digest(cxx), "cmake": command("cmake", "--version"),
@@ -112,6 +216,7 @@ def inputs(work, sdk, prefix, cc, cxx):
     write(work / "input-identity.json", {
         "sdk": {"root": str(sdk.resolve()), **sdk_identity},
         "dependencies": {"root": str(prefix.resolve()), **dependency_identity},
+        "static_qt_modules": inventory["modules"],
         "published_sender_comparison": "Published En.12 used cross LLVM 19.1.7. Both scored receivers use this same native Xcode compiler and SDK.",
     })
 
@@ -130,7 +235,7 @@ def verify_build(work, label, prefix, configured_only=False):
             continue
         flags = entry.get("arguments") or shlex.split(entry["command"])
         require("-O3" in flags and "-flto=thin" in flags, "O3/ThinLTO missing: " + relative)
-        require(any(flag in ("-mmacosx-version-min=14.0", "-mmacos-version-min=14.0") for flag in flags),
+        require(any(re.fullmatch(r"-mmacosx?-version-min=14\.0(?:\.0)?", flag) for flag in flags),
                 "macOS 14 deployment target missing: " + relative)
         checked.add(relative)
     require(checked == required, "Missing core compile commands")
@@ -185,6 +290,10 @@ if __name__ == "__main__":
         scope(work, Path(rest[0]))
     elif action == "inputs":
         inputs(work, *map(Path, rest))
+    elif action == "qt-inventory":
+        qt_inventory(work, Path(rest[0]))
+    elif action == "host":
+        host_receipt(work)
     elif action in ("verify-build", "verify-config"):
         verify_build(work, rest[0], Path(rest[1]), configured_only=action == "verify-config")
     elif action == "pins":

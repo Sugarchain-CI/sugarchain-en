@@ -59,6 +59,21 @@ grep -q 'Xcode 26.1.1' "$work/xcode-version.txt"
 grep -q 'Build version 17B100' "$work/xcode-version.txt"
 "$cc" -dM -E -x c /dev/null >"$work/compiler-macros.txt"
 grep -q '__x86_64__ 1' "$work/compiler-macros.txt"
+stage native-host-preflight python3 "$here/native-build-metadata.py" host "$work"
+cat "$work/logs/native-host-preflight.log"
+cat >"$work/compiler-preflight.cpp" <<'CPP'
+#include <thread>
+int main()
+{
+    std::jthread worker([](std::stop_token stop) {
+        while (!stop.stop_requested()) std::this_thread::yield();
+    });
+    worker.request_stop();
+}
+CPP
+stage compiler-preflight "$cxx" -std=c++20 -O3 -flto=thin -isysroot "$sdk" \
+    -mmacosx-version-min=14.0 "$work/compiler-preflight.cpp" -o "$work/compiler-preflight"
+stage compiler-preflight-run "$work/compiler-preflight"
 
 fetch_source() {
     local label=$1 sha=$2 tree=$3 dest="$work/sources/$1"
@@ -92,6 +107,8 @@ stage depends gmake -C "$work/depends" -j2 HOST="$host" NO_IPC=1 NO_USDT=1 \
     SOURCES_PATH="$work/dependency-sources" LOG=1 DOWNLOAD_RETRIES=3 DOWNLOAD_CONNECT_TIMEOUT=30
 readonly prefix="$work/depends/$host"
 test -f "$prefix/toolchain.cmake"
+stage qt-installed-preflight python3 "$here/native-build-metadata.py" qt-inventory "$work" "$prefix"
+cat "$work/logs/qt-installed-preflight.log"
 stage input-fingerprints python3 "$here/native-build-metadata.py" inputs "$work" "$sdk" "$prefix" "$cc" "$cxx"
 
 build_variant() {
