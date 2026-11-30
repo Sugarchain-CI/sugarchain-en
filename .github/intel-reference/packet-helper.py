@@ -15,11 +15,14 @@ import zipfile
 from native_inputs import digest, macho_identity, require, same_code, write
 
 HERE = Path(__file__).resolve().parent
-SOURCE = "b09dbd35135471764f441315b9517af88273ac34"
-TREE = "ab02e1c3c3bee6cd0785885de38b0cab2e0ab194"
+SOURCE = '5ce0d32d10a1b32319b51ebfc52a136afdfb1054'
+TREE = '9db6861fae2e990fda1730a3928af371275fbb8b'
 
 
 def config():
+    require(isinstance(SOURCE, str) and re.fullmatch(r"[0-9a-f]{40}", SOURCE) and
+            isinstance(TREE, str) and re.fullmatch(r"[0-9a-f]{40}", TREE),
+            "Final candidate source/tree pins are absent; this carrier is not executable")
     path = HERE / "packet-config.json"
     require(path.is_file(), "Final packet pins are absent; this workflow is not ready to execute")
     data = json.loads(path.read_text())

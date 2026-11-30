@@ -11,16 +11,18 @@ import subprocess
 import sys
 from native_inputs import command, digest, qt_inventory, require, tree_identity, write
 
-SOURCE = "b09dbd35135471764f441315b9517af88273ac34"
-TREE = "ab02e1c3c3bee6cd0785885de38b0cab2e0ab194"
+SOURCE = '5ce0d32d10a1b32319b51ebfc52a136afdfb1054'
+TREE = '9db6861fae2e990fda1730a3928af371275fbb8b'
 UNITS = {
     "tests-validationinterface": "validationinterface_tests",
     "tests-scheduler": "scheduler_tests",
     "tests-yield": "scheduler_tests/serial_callbacks_yield_to_ready_scheduler_tasks",
     "tests-blocked-wake": "scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked",
     "tests-exception-stop": "scheduler_tests/serial_callbacks_resume_after_exception_and_stop",
+    "tests-getdata-lock-scope": "net_tests/sendmessages_getdata_reservations_and_socket_lock_scope",
 }
 NEW_UNIT_CASES = {'scheduler_idle_spin_dispatches_enqueued_work': 'tests-scheduler', 'scheduler_idle_spin_wait_registration_handoff': 'tests-scheduler', 'scheduler_idle_spin_future_head_and_mock_forward': 'tests-scheduler', 'scheduler_idle_spin_future_deadline_not_early': 'tests-scheduler', 'scheduler_idle_spin_stop_and_drain': 'tests-scheduler', 'scheduler_idle_spin_budget_expires_to_wait': 'tests-scheduler', 'scheduler_idle_spin_exception_accounting': 'tests-scheduler', 'scheduler_idle_spin_preserves_other_worker_wakeup': 'tests-scheduler'}
+NEW_UNIT_CASES["sendmessages_getdata_reservations_and_socket_lock_scope"] = "tests-getdata-lock-scope"
 
 
 def source_identity(work):
