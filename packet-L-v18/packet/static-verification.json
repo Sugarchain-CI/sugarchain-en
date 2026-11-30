@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "status": "static-verification-passed",
+  "native_execution": false,
+  "expected_source": "979a1e40c9318ce0066c25b06e573829137fd316",
+  "gui": {
+    "sealed_resources": 42,
+    "program": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+        "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+        "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+        "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+        "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+        "/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync",
+        "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libobjc.A.dylib",
+        "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+        "/System/Library/Frameworks/IOSurface.framework/Versions/A/IOSurface",
+        "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+        "/System/Library/Frameworks/Metal.framework/Versions/A/Metal",
+        "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+        "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+        "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+        "/System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers",
+        "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "7406d36820e9f39d0170833882d79afc589c4781732f6076b7c56bc91dc6169c",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 8771,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "cli": {
+    "sugarchain": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "a644c6892856c6ad2c8df6e948d4e17c78972b3ee07b77b27a272de1d1eb0eea",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 50,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        2
+      ]
+    },
+    "sugarchain-cli": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "e5502b62d532fb41d51dac931c58c30eaeeab5fa99d1ffb528637af9958a3423",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 136,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        2
+      ]
+    },
+    "sugarchain-tx": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "74e758d01aff3f61916f5d0dcaada0852ffe1d1e6848cb054e6851a918ab67c1",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 672,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        2
+      ]
+    },
+    "sugarchain-util": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "0ae5483a46a393ffb496488c082bb6353bbd9f372ecd42b7d37ff4effaf8fb6c",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 93,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        2
+      ]
+    },
+    "sugarchain-wallet": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "9ad73130afcddbb15c3aa966afbc7567fa72ced618c4a63f340257bdb27903a7",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 1273,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        2
+      ]
+    },
+    "sugarchaind": {
+      "architecture": "x86_64",
+      "minimum_macos": "14.0",
+      "linked_sdk": "14.0",
+      "system_dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libSystem.B.dylib"
+      ],
+      "sha256": "b858e1cfaa72dfe96efd66d8ea9d90118e8db44c32038c951600259d88aa2566",
+      "compiled_source_prefixes": [
+        "979a1e40c931"
+      ],
+      "code_pages": 4166,
+      "page_bytes": 4096,
+      "special_slots_checked": [
+        2
+      ]
+    }
+  }
+}

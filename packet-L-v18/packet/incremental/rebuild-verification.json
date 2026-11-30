@@ -1,0 +1,681 @@
+{
+  "status": "passed",
+  "source": "979a1e40c9318ce0066c25b06e573829137fd316",
+  "tree": "1fc0e63e8b4c247eaca3c30035f53a1a11f4e319",
+  "objects": {
+    "src/test/CMakeFiles/test_bitcoin.dir/header_pow_tests.cpp.o": {
+      "sha256": "91e273dc410b1e1b85aaeb36ea066fd1ac7e57cbae145cb7a03523da839e5e72",
+      "new_mtime_ns": 1796070229304581678,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/scheduler_tests.cpp.o": {
+      "sha256": "90b15264bf33ed40672741acb42ed7d1f039da124883fb0064eeda103ac3c703",
+      "new_mtime_ns": 1796070259040493296,
+      "input_hits": [
+        "/src/src/scheduler.h",
+        "/src/src/test/scheduler_tests.cpp"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/rpc_tests.cpp.o": {
+      "sha256": "2b435b3a0ae4d9758523dd7c898571c5a1c89613baf1d4b6995a6425dd0237ad",
+      "new_mtime_ns": 1796070257867496782,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/policyestimator_tests.cpp.o": {
+      "sha256": "779cba99d851569cb79d22f955e220190802c2f0730fe1c22f6bde84781ef300",
+      "new_mtime_ns": 1796070254243507554,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/headers_sync_chainwork_tests.cpp.o": {
+      "sha256": "12d93d3f4c2a50191d6b8039d093e313af2b33d69c82f270068e5d7d416b5d38",
+      "new_mtime_ns": 1796070212354632057,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/txpackage_tests.cpp.o": {
+      "sha256": "8b7238ed93df509b9dae075a3dd76a0e464987268ac7cd687536fb431b69683e",
+      "new_mtime_ns": 1796070295833383938,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/txvalidation_tests.cpp.o": {
+      "sha256": "461910bdfb05c0817d147ee0c2b43e9c33637454c842d8c9e322d059711358d3",
+      "new_mtime_ns": 1796070304100359367,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/txvalidationcache_tests.cpp.o": {
+      "sha256": "c9b115ec015cbced0ccc34ba21be8c9ba39394fc15bed36e44a6245bea7b3b7e",
+      "new_mtime_ns": 1796070312250335143,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/validation_chainstate_tests.cpp.o": {
+      "sha256": "fa3219baecde9dc1c624103e679bdf324186cfb89ef38ad61ce3c14cbe13cf30",
+      "new_mtime_ns": 1796070331306278505,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/logging_tests.cpp.o": {
+      "sha256": "2b118a25647d9f38f2e3397f9c0a7a719343e73cda7db6345babb57891069411",
+      "new_mtime_ns": 1796070237486557359,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/txospenderindex_tests.cpp.o": {
+      "sha256": "d6b7cb6b2b1b81193066ec87b9e5d35cdef0f7d2023c757ec8300e55f260d8a8",
+      "new_mtime_ns": 1796070285540414531,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/blockmanager_tests.cpp.o": {
+      "sha256": "ad28f01806e4a657738857fc11829c4689c1e738ed79eca412dd6f58d2271532",
+      "new_mtime_ns": 1796070182309721358,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/test/blockmanager_tests.cpp"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/net_peer_eviction_tests.cpp.o": {
+      "sha256": "759091ca8702ce419b4bd90826562bdf7d2d9f1fd4c25aa7e6b98464fefd3491",
+      "new_mtime_ns": 1796070245618106026,
+      "input_hits": [
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/txindex_tests.cpp.o": {
+      "sha256": "bf35f3320bf27f4930b913df9dcaa7046f0f1dd3791e2e2180aa232bd773c4a7",
+      "new_mtime_ns": 1796070278654434998,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/validation_flush_tests.cpp.o": {
+      "sha256": "8b294b8d8076f6c2f53b44e6409a1e3a168b8960a0c5108f2ae279ddd861ee8d",
+      "new_mtime_ns": 1796070347251231112,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/validation_tests.cpp.o": {
+      "sha256": "0d1b968ce58ebe8201d0ce36c83234bfb9f628f1b4901e4cc10dc7e0d78bf06e",
+      "new_mtime_ns": 1796070355207207465,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/i2p_tests.cpp.o": {
+      "sha256": "61331029daed9f10c04e44a5d6457d2e6de75b43c63958e4602ff8496407b325",
+      "new_mtime_ns": 1796070231636574747,
+      "input_hits": [
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/script_p2sh_tests.cpp.o": {
+      "sha256": "c464060c7c37309ab6911c2e30001fa79c470a147d2a1949c3797556f0768811",
+      "new_mtime_ns": 1796070263088481264,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/transaction_tests.cpp.o": {
+      "sha256": "d403a2e448f3bd3e8aa819a6cc38aea6ffd9710e23ea658a8c5e616ebb856237",
+      "new_mtime_ns": 1796070271609455938,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/net_tests.cpp.o": {
+      "sha256": "27a9311d3dd260e3719f354fb4fa278699ae5298226ca571d8b2efd53eccb2a8",
+      "new_mtime_ns": 1796070250092519891,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/test/net_tests.cpp",
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/net_peer_connection_tests.cpp.o": {
+      "sha256": "0eeddfd2867e0d9f7fbb6d985fd33406f6bac737a3afbd16a52b4b32741b68fe",
+      "new_mtime_ns": 1796070241091546645,
+      "input_hits": [
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/validation_chainstatemanager_tests.cpp.o": {
+      "sha256": "c3f1cdf0fbec858bb9e51d942552f0e4f9de6f95e4b75d024e47ed591f926f89",
+      "new_mtime_ns": 1796070340852250131,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/blockchain_tests.cpp.o": {
+      "sha256": "20462fe4ff0cebc19d23f983c9f407cb698ddceb89932f912b72e7fa6130a0cf",
+      "new_mtime_ns": 1796070164042019225,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/validationinterface_tests.cpp.o": {
+      "sha256": "d46b699703d82abbf80396456fbcc94ab1f3c4a2c3b5fc6d227491f91b738946",
+      "new_mtime_ns": 1796070361647188324,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/coinstatsindex_tests.cpp.o": {
+      "sha256": "6932bb32900d75a8f491db35ff422c82b862011f6808d2330a91f90f7e7afdf5",
+      "new_mtime_ns": 1796070195721681495,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/historical_pow_crash_tests.cpp.o": {
+      "sha256": "686102d1cc82e2f68f71328f228a11142ca22597146cedb8f89991212b6432f5",
+      "new_mtime_ns": 1796070157545801959,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/peerman_tests.cpp.o": {
+      "sha256": "f66e32b83b4112aeffdfb0997bfd4fa6ab5cb64ec7cbd3766d1bd6038f73e671",
+      "new_mtime_ns": 1796070250730517995,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/streams_tests.cpp.o": {
+      "sha256": "89c5bff7bfd3278a868c7669cf67b4ed4afeef3000ce782b94079357eb37eed7",
+      "new_mtime_ns": 1796070263543479912,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/testnet4_miner_tests.cpp.o": {
+      "sha256": "fadc78916fa3b99301b7f135328048e1a5668d6ab69fcd7d3889486b09b86346",
+      "new_mtime_ns": 1796070267433468350,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/ibd_tip_logging_tests.cpp.o": {
+      "sha256": "b9b1182df07a5c5389922bdac718e6b5e54acba60d1efa0dd0e4719c43a65ee0",
+      "new_mtime_ns": 1796070233859568140,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/validation_block_tests.cpp.o": {
+      "sha256": "c08a6b2f5c823f8a006b2b400bee5e6dcf0d993b4bb6896328345c4602489aab",
+      "new_mtime_ns": 1796070323145302761,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/miner_tests.cpp.o": {
+      "sha256": "44d382b3cf595d524fd290ed97d1bb00413045e0ec67d8d89506ac3285edf76b",
+      "new_mtime_ns": 1796070241444545595,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/denialofservice_tests.cpp.o": {
+      "sha256": "fc5208fce48203260c3c918350ef33fcc16aa2e3798e1f24f540b3606c3c4096",
+      "new_mtime_ns": 1796070203929657099,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/interfaces_tests.cpp.o": {
+      "sha256": "c6d7ecb3836d1c2d4c1ef95152916263dc4e0ed82b09499e0c7fec10518b3a66",
+      "new_mtime_ns": 1796070235902562067,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/chainstate_write_tests.cpp.o": {
+      "sha256": "9a8910466a71ae60e49395165072ca800c01188064902d47622bb55e819a96e1",
+      "new_mtime_ns": 1796070189113701135,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/txdownload_tests.cpp.o": {
+      "sha256": "12ac75d4093c9ec958ddea343d01f05718ad56edf35a1cd5cb494b55ff18ba7e",
+      "new_mtime_ns": 1796070272853452240,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/blockfilter_index_tests.cpp.o": {
+      "sha256": "b95419e57a9040e508c682c8f13902038ea2a1c4ca5cd991d9675649b7771203",
+      "new_mtime_ns": 1796070171801752775,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/__/wallet/test/wallet_tests.cpp.o": {
+      "sha256": "a6c75d0de63d6767caf6393df7bd4e8d6f5ede45d6aaba128595dcc09036b0c0",
+      "new_mtime_ns": 1796070377569141000,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/__/wallet/test/wallet_test_fixture.cpp.o": {
+      "sha256": "8c91ed7cfc41db66ff53fb18b8a16321fe44ff7cedb95a590edd1de084430390",
+      "new_mtime_ns": 1796070367899169741,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/test/CMakeFiles/test_bitcoin.dir/__/wallet/test/spend_tests.cpp.o": {
+      "sha256": "6b4f55a47bcf31702bce4d7b49652a0a74c1bcfeb9dd94921046a9459bab00c0",
+      "new_mtime_ns": 1796070370506161993,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/util/CMakeFiles/test_util.dir/net.cpp.o": {
+      "sha256": "94f0615143e37e5ab6ecca7074b9c06d6eb90a8e678794b03e95b36837159e98",
+      "new_mtime_ns": 1796069970115448620,
+      "input_hits": [
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/util/CMakeFiles/test_util.dir/blockfilter.cpp.o": {
+      "sha256": "50aba9e5b4a651887ad41db8c69f23d51abb53b700904a1ad26b0b7f2f490703",
+      "new_mtime_ns": 1796069962579474620,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/util/CMakeFiles/test_util.dir/txmempool.cpp.o": {
+      "sha256": "5205f5c2b18e27dc990b2845b1add7a29f8f625328833179dcd44189e007483b",
+      "new_mtime_ns": 1796069981486409388,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/util/CMakeFiles/test_util.dir/setup_common.cpp.o": {
+      "sha256": "88daa91f8cd30ce0d719c0121b8c47ae142ce42439b4ce36e36e620afc1a407c",
+      "new_mtime_ns": 1796069976881564123,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/scheduler.h",
+        "/src/src/test/util/net.h"
+      ]
+    },
+    "src/test/util/CMakeFiles/test_util.dir/mining.cpp.o": {
+      "sha256": "b75933b3489f64d10f8add22c3345a66e7f979ced7536ada78c68a1042f4da43",
+      "new_mtime_ns": 1796069966845459901,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/test/util/CMakeFiles/test_util.dir/validation.cpp.o": {
+      "sha256": "2d9415ed0b817562cbae354cea98b946159a4c080555d66a070acea04cafac64",
+      "new_mtime_ns": 1796069985188396616,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/blockencodings.cpp.o": {
+      "sha256": "af97796e9dcc9d51a5e859a932314df604b9f3aa216c4d8618661054a046bbf1",
+      "new_mtime_ns": 1796069963142472677,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/net.cpp.o": {
+      "sha256": "cdee1959573ffcbe9e42bd2babf72d481863c73bd777d27054f445b13d1a098c",
+      "new_mtime_ns": 1796070006554322901,
+      "input_hits": [
+        "/src/src/net.cpp",
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rest.cpp.o": {
+      "sha256": "937eb495d05c7038665e1f464210000c726043ff8f332175ef7fc76036c41081",
+      "new_mtime_ns": 1796070079623070803,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/net_processing.cpp.o": {
+      "sha256": "e7c4de7ba0f887fc7e0c244c9ddd194a734254f75344520dde24975e8768fcb7",
+      "new_mtime_ns": 1796070016743287747,
+      "input_hits": [
+        "/src/src/net_processing.cpp",
+        "/src/src/node/blockstorage.h",
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/init.cpp.o": {
+      "sha256": "ced326a3f2879f20c00ecd60c1c956a11c018867863ba676d62a4c2e0f31d248",
+      "new_mtime_ns": 1796069995322361652,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/validationinterface.cpp.o": {
+      "sha256": "5fbfc90dc19a382b9b4e92072417f54969017497a110bda0bd9690f9f1f51ca8",
+      "new_mtime_ns": 1796070146333840642,
+      "input_hits": [
+        "/src/src/validationinterface.cpp"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/validation.cpp.o": {
+      "sha256": "e6a407212d3815bc5eaa78dd86dae3a734df9bd0f5a1859a31c8188086723675",
+      "new_mtime_ns": 1796070143327851013,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_clientversion.dir/clientversion.cpp.o": {
+      "sha256": "b696f327f6ccf430a2d928ddbc4f02d28264afb8f026b116f9bcfe897bbf3155",
+      "new_mtime_ns": 1796069987019390299,
+      "input_hits": [
+        "/work/x86_64/build/src/bitcoin-build-info.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_common.dir/scheduler.cpp.o": {
+      "sha256": "f7a5f8a7c727efeccf050726d766b89fd91bccea29af5fbef2c9dd7d76dcd0fd",
+      "new_mtime_ns": 1796070018374282120,
+      "input_hits": [
+        "/src/src/scheduler.cpp",
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/index/txospenderindex.cpp.o": {
+      "sha256": "42f24fa91ece0be3bf770fa0c35ae7079b7c335d248b0397b2d466c4b0487e4f",
+      "new_mtime_ns": 1796069980502552551,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/index/txindex.cpp.o": {
+      "sha256": "69a1f0e8103134e744cfe16c0f41b36e2768da47aa3af422f7bf59351eda064e",
+      "new_mtime_ns": 1796069975935428540,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/index/base.cpp.o": {
+      "sha256": "3a5018c8057cef6730a848e3a06afda88e94e490f810dbbc387632e793c1566d",
+      "new_mtime_ns": 1796069967560457435,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/index/coinstatsindex.cpp.o": {
+      "sha256": "0921049f9b635e5ff1b69e3f79a2ecbfe4457fa22972abb456ecce305f3b6a6f",
+      "new_mtime_ns": 1796069971660443289,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/transaction.cpp.o": {
+      "sha256": "6761718c5235a145ac9eeda0b9981e7cfd9194000703b2cd3602b16fcf12de32",
+      "new_mtime_ns": 1796070062054131419,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/miner.cpp.o": {
+      "sha256": "00afdc3e4e32e15453510b6ed4373025cdcdfa9fb120e9e8de202152f741903c",
+      "new_mtime_ns": 1796070059435140455,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/blockmanager_args.cpp.o": {
+      "sha256": "f32f593eefb55c8c6975c6dc1143869cd2c8c8e1f260342e9a1cbdf6ecfad3d1",
+      "new_mtime_ns": 1796070021227272277,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/chainstate.cpp.o": {
+      "sha256": "66d43cf34bc9e8bf0b289fd76f030f552b3dbc841a4fc46b67f200dc3799a7b0",
+      "new_mtime_ns": 1796070038529212583,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/utxo_snapshot.cpp.o": {
+      "sha256": "6269d936cbe4b89ffb876622dc2e9bc26a2ec32bd8edd1d843b86d4ef19f6290",
+      "new_mtime_ns": 1796070071515098777,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/coin.cpp.o": {
+      "sha256": "5172519458670041a921abeac408d6b2cbb7b76fd5717b79862f39e1494b1d67",
+      "new_mtime_ns": 1796070048486178230,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/mempool_persist_args.cpp.o": {
+      "sha256": "a0307e163c99f59f02f0d6ba79b014142d40ca71d3c8763a5d7584b5d13e73f5",
+      "new_mtime_ns": 1796070057815146044,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/context.cpp.o": {
+      "sha256": "c2defe4ff20df309d60d118043dc5e2cee8af157f34471518078f8ef6b915a10",
+      "new_mtime_ns": 1796070049707174017,
+      "input_hits": [
+        "/src/src/node/blockstorage.h",
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/chainstatemanager_args.cpp.o": {
+      "sha256": "46e61c4d3e6ec6c4a23cf111d54906d751a17a83fb3d15318e1e1d28fee98e6c",
+      "new_mtime_ns": 1796070044351192496,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/blockstorage.cpp.o": {
+      "sha256": "f5fd56a9f5a041c9bebc8d495a26d32fa4159100b6fa8a0ba5eac99434c610c7",
+      "new_mtime_ns": 1796070032437233601,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/mempool_persist.cpp.o": {
+      "sha256": "c29775bc45772c13ab8e15979c3752da699252257bcfd7252e78f85debe6cbd6",
+      "new_mtime_ns": 1796070054109158830,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/interfaces.cpp.o": {
+      "sha256": "ef58483a6730aea8b79b6941d6167c8ee0444e859ebd9ddee3d406bf4cdb0519",
+      "new_mtime_ns": 1796070054798156453,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/node/txdownloadman_impl.cpp.o": {
+      "sha256": "e8329bf43ab4ec3850b7de5eca2fb8044667630b8fbc22231a711fa0e3426238",
+      "new_mtime_ns": 1796070065430119771,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/kernel/coinstats.cpp.o": {
+      "sha256": "6623dc87af8ae2ea0dce35cb0e2c416495850fbb44c7dd1d945c616ee7c8feac",
+      "new_mtime_ns": 1796069999439347448,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/server_util.cpp.o": {
+      "sha256": "abdf06abfcfccd0d4d42e5e6d967d5cad2bc86a4ca989cd0b33312a42dd7343d",
+      "new_mtime_ns": 1796070129305899391,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/net.cpp.o": {
+      "sha256": "a83b793bc34fd0a457188113616fd12758ad8351c619f5385e0e88bbc090bd30",
+      "new_mtime_ns": 1796070104779984009,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/rawtransaction.cpp.o": {
+      "sha256": "51def64ec3a3d924c9982a9ac5740d17e25c258eb1a8c3a46de103970d07eff2",
+      "new_mtime_ns": 1796070119331933803,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/mempool.cpp.o": {
+      "sha256": "dae870e1b6bee215b60b63dbed2a14284e44347fa0cabb47de5d9c6469d7f3d2",
+      "new_mtime_ns": 1796070087553043444,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/server.cpp.o": {
+      "sha256": "88c4c0e2baa14389d76a73a269067c8f40adc19c202475a46282aa48463de86a",
+      "new_mtime_ns": 1796070124891914620,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/blockchain.cpp.o": {
+      "sha256": "bed9bf5c9264770756c7a1368c7275098eef18078d9d360e24e4d462dfb85207",
+      "new_mtime_ns": 1796070090750032414,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/mining.cpp.o": {
+      "sha256": "03a1622fb1002b666def5ee7d6b19ba7957ff461f1057dd74ed31d614edcc0e5",
+      "new_mtime_ns": 1796070097807008066,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/node.cpp.o": {
+      "sha256": "7870e37f6dd0486d52ad2c79fe3137f796b6bd9ccf96fc3592750bf67b4d1f1d",
+      "new_mtime_ns": 1796070109048969280,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/CMakeFiles/bitcoin_node.dir/rpc/txoutproof.cpp.o": {
+      "sha256": "288d9ac95c25f17c4333ec6472b0152ed4f092232b035b272a238190d24156d0",
+      "new_mtime_ns": 1796070134160882641,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/transactiondesc.cpp.o": {
+      "sha256": "8bc389a04b67daf72400a0d42c08526e4b5576cd9dde7f035ef53ad3ca23dd4e",
+      "new_mtime_ns": 1796070144092848374,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/bitcoin.cpp.o": {
+      "sha256": "aa4e1629551b0bd7143e1d96c52e9df7fdfaca094dfd7c35c20346b24458043f",
+      "new_mtime_ns": 1796070095076017489,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/intro.cpp.o": {
+      "sha256": "7dfa2a2683836488c9b59e3c4174dbf7dc16b03e38f1e2ccbe61204faf30b6de",
+      "new_mtime_ns": 1796070113505953903,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/sendcoinsdialog.cpp.o": {
+      "sha256": "0a0b2a1e58b4d118e2698378ac6d4be035ab722000797c80bb1c7700e313f2ac",
+      "new_mtime_ns": 1796070138168868813,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/clientmodel.cpp.o": {
+      "sha256": "cfcdcd9727d55a3f898b88d4716223b7be759101e17e6dce4576e36c87242ba5",
+      "new_mtime_ns": 1796070107705973914,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/bitcoingui.cpp.o": {
+      "sha256": "fa05824b34c3d335fb347d96d80a82b88c5135b613f93216d2af4ac4d651609d",
+      "new_mtime_ns": 1796070102072993348,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/optionsmodel.cpp.o": {
+      "sha256": "a202a9015e437869f718c78d7598944e2b2c4e67aa469b76d62cea14b9bff535",
+      "new_mtime_ns": 1796070127866904356,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/qt/CMakeFiles/bitcoinqt.dir/optionsdialog.cpp.o": {
+      "sha256": "2a62c9077b591a8f6ab0e3e633c16b9ba0def2ae90f667253a61dfa767e794b1",
+      "new_mtime_ns": 1796070119554933033,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/wallet/CMakeFiles/bitcoin_wallet.dir/load.cpp.o": {
+      "sha256": "5869284c9b26bc3871997b786c2327ddb8578b053c1bd9dc91e620e8cf50e287",
+      "new_mtime_ns": 1796070000440343995,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/wallet/CMakeFiles/bitcoin_wallet.dir/interfaces.cpp.o": {
+      "sha256": "f07d1f998837b75f6a97c637c9ed1d3536a02d3284d9387e05ce5810bca41641",
+      "new_mtime_ns": 1796069995100485429,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    },
+    "src/wallet/CMakeFiles/bitcoin_wallet.dir/rpc/transactions.cpp.o": {
+      "sha256": "fa342d7cc74d3f5fd4a27277abf39861e833fa550965933078a45c5d4eb83a05",
+      "new_mtime_ns": 1796070014541295345,
+      "input_hits": [
+        "/src/src/node/blockstorage.h"
+      ]
+    },
+    "src/wallet/CMakeFiles/bitcoin_wallet.dir/rpc/encrypt.cpp.o": {
+      "sha256": "62e2181859f8a868a4d8854e6a66eb19876db686a1a5188d4ec2a3adb27de98d",
+      "new_mtime_ns": 1796070006146324309,
+      "input_hits": [
+        "/src/src/scheduler.h"
+      ]
+    }
+  },
+  "all_changed_source_header_version_inputs_rebuilt": true,
+  "base_mutated": false
+}

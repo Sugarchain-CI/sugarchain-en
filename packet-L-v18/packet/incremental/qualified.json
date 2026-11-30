@@ -1,0 +1,20 @@
+{
+  "status": "built-content-verified",
+  "source": "979a1e40c9318ce0066c25b06e573829137fd316",
+  "tree": "1fc0e63e8b4c247eaca3c30035f53a1a11f4e319",
+  "architecture": "x86_64",
+  "inherited_base": "fc120c0a412a7a6d142483a124a1b8f8f267e1ef",
+  "native_execution": "pending",
+  "ci": false,
+  "linked_uuids": {
+    "sugarchain": "4c4c44bc55553144a1b3f61d93f4013d",
+    "sugarchaind": "4c4c44f455553144a18d07a947e9f4a9",
+    "sugarchain-cli": "4c4c441055553144a11057ef18ede991",
+    "sugarchain-wallet": "4c4c446555553144a1c87c2adcc62a83",
+    "sugarchain-tx": "4c4c449355553144a19fb9b678931ccf",
+    "sugarchain-util": "4c4c447355553144a1623ca4c6a50963",
+    "sugarchain-qt": "4c4c443b55553144a1e43c1b0af2284b"
+  },
+  "static_receipt_sha256": "6ac290e519df55f89b48d5776719afc42018340a442c723525ef4d9a504e1de0",
+  "compiled_receipt_sha256": "8ca3934ec4fd4f5331ddfc5cd1148ca937fe70e24ed84d6c5b0d81ef96e7de93"
+}
