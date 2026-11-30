@@ -8,7 +8,8 @@
 
 #include <boost/test/unit_test.hpp>
 
-#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
 #include <array>
 #include <memory>
 #endif
@@ -16,7 +17,7 @@
 #include <atomic>
 #endif
 #include <functional>
-#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
 #include <future>
 #endif
 #include <mutex>
@@ -586,7 +587,8 @@ BOOST_AUTO_TEST_CASE(serial_callbacks_resume_after_exception_and_stop)
     BOOST_CHECK_EQUAL_COLLECTIONS(order.begin(), order.end(), expected.begin(), expected.end());
 }
 
-#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
 BOOST_AUTO_TEST_CASE(serial_callbacks_yield_to_ready_scheduler_tasks)
 {
     constexpr int queued_callbacks{32};

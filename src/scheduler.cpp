@@ -229,7 +229,7 @@ void SerialTaskRunner::MaybeScheduleProcessQueue()
         LOCK(m_callbacks_mutex);
         if (m_are_callbacks_running) return;
         if (m_callbacks_pending.empty()) return;
-#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
         if (m_process_queue_scheduled) return;
         m_process_queue_scheduled = true;
 #endif
@@ -237,11 +237,11 @@ void SerialTaskRunner::MaybeScheduleProcessQueue()
 #if defined(__APPLE__) && defined(__x86_64__)
     ScheduleProcessQueue();
 #else
-#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
     try {
 #endif
         m_scheduler.schedule([this] { this->ProcessQueue(); }, std::chrono::steady_clock::now());
-#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
     } catch (...) {
         LOCK(m_callbacks_mutex);
         m_process_queue_scheduled = false;
@@ -282,7 +282,7 @@ void SerialTaskRunner::ProcessQueue()
     std::function<void()> callback;
     {
         LOCK(m_callbacks_mutex);
-#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
         m_process_queue_scheduled = false;
 #endif
         if (m_are_callbacks_running) return;
@@ -312,11 +312,13 @@ void SerialTaskRunner::ProcessQueue()
         }
     } raiicallbacksrunning(this);
 
-#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
     const auto deadline{std::chrono::steady_clock::now() + 1ms};
 #endif
     callback();
-#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
     callback = {};
     // Amortize short callback bursts while preserving the deadline for other tasks.
     for (size_t processed{1}; processed < 16; ++processed) {
