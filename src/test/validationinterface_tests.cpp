@@ -101,6 +101,26 @@ BOOST_AUTO_TEST_CASE(unregister_all_during_call)
     BOOST_CHECK(destroyed);
 }
 
+#if defined(__APPLE__) && defined(__x86_64__)
+BOOST_AUTO_TEST_CASE(validation_barrier_requests_immediate_dispatch)
+{
+    struct Runner final : util::TaskRunnerInterface {
+        bool ordinary{false};
+        bool immediate{false};
+        void insert(std::function<void()> func) override { ordinary = true; func(); }
+        void insertImmediate(std::function<void()> func) override { immediate = true; func(); }
+        void flush() override {}
+        size_t size() override { return 0; }
+    };
+    auto runner{std::make_unique<Runner>()};
+    auto* observed{runner.get()};
+    ValidationSignals signals{std::move(runner)};
+    signals.SyncWithValidationInterfaceQueue();
+    BOOST_CHECK(observed->immediate);
+    BOOST_CHECK(!observed->ordinary);
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(queued_empty_removals_preserve_fifo_and_registration)
 {
     struct Subscriber final : CValidationInterface {

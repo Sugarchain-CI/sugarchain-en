@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <cassert>
+#if defined(__APPLE__) && defined(__x86_64__)
+#include <exception>
+#endif
 #include <functional>
 #include <utility>
 
@@ -172,6 +175,16 @@ bool CScheduler::AreThreadsServicingQueue() const
 
 void SerialTaskRunner::MaybeScheduleProcessQueue()
 {
+#if defined(__APPLE__) && defined(__x86_64__)
+    std::shared_ptr<Dispatch> dispatch;
+    {
+        LOCK(m_callbacks_mutex);
+        if (m_are_callbacks_running || m_callbacks_pending.empty() || m_process_queue_scheduled || m_dispatch_stopped) return;
+        // A running burst continues immediately; only an idle insertion coalesces.
+        dispatch = ReserveDispatch(/*delayed=*/false);
+    }
+    ScheduleProcessQueue(std::move(dispatch));
+#else
     {
         LOCK(m_callbacks_mutex);
         if (m_are_callbacks_running) return;
@@ -181,9 +194,6 @@ void SerialTaskRunner::MaybeScheduleProcessQueue()
         m_process_queue_scheduled = true;
 #endif
     }
-#if defined(__APPLE__) && defined(__x86_64__)
-    ScheduleProcessQueue();
-#else
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     try {
 #endif
@@ -199,15 +209,88 @@ void SerialTaskRunner::MaybeScheduleProcessQueue()
 }
 
 #if defined(__APPLE__) && defined(__x86_64__)
-void SerialTaskRunner::ScheduleProcessQueue()
+SerialTaskRunner::~SerialTaskRunner()
 {
+    assert(m_initial_dispatch_delay == 0us || !m_scheduler.AreThreadsServicingQueue());
+    m_dispatch_owner->runner.store(nullptr, std::memory_order_release);
+}
+
+std::shared_ptr<SerialTaskRunner::Dispatch> SerialTaskRunner::ReserveDispatch(bool delayed)
+{
+    AssertLockHeld(m_callbacks_mutex);
+    assert(!m_process_queue_scheduled);
+    auto dispatch{std::make_shared<Dispatch>()};
+    dispatch->registering = true;
+    dispatch->delayed = delayed && m_initial_dispatch_delay > 0us && m_capacity_waiters == 0;
+    m_dispatch = dispatch;
+    m_process_queue_scheduled = true;
+    return dispatch;
+}
+
+void SerialTaskRunner::ScheduleProcessQueue(std::shared_ptr<Dispatch> dispatch)
+{
+    // The registering flag serializes attempts on this ticket, without making
+    // another producer wait while it may hold an unrelated scheduler lock.
+    const auto generation{dispatch->generation};
+    const auto delay{dispatch->delayed ? m_initial_dispatch_delay : 0us};
     try {
-        m_scheduler.schedule([this] { this->ProcessQueue(); }, std::chrono::steady_clock::now());
+        m_scheduler.schedule([owner = m_dispatch_owner, dispatch, generation] {
+            if (auto* runner = owner->runner.load(std::memory_order_acquire)) runner->ProcessQueue(dispatch, generation);
+        },
+                             std::chrono::steady_clock::now() + delay);
     } catch (...) {
         LOCK(m_callbacks_mutex);
-        m_process_queue_scheduled = false;
+        if (m_dispatch == dispatch && dispatch->generation == generation) {
+            if (dispatch->fallback) {
+                // Promotion failed: retain the original valid deferred turn.
+                dispatch->generation = *dispatch->fallback;
+                dispatch->fallback.reset();
+                dispatch->delayed = true;
+            } else {
+                // As before, initial scheduling failure propagates to its
+                // caller. Keep all queued work available to retry or flush.
+                m_dispatch.reset();
+                m_process_queue_scheduled = false;
+            }
+        }
+        dispatch->registering = false;
         throw;
     }
+    bool promote{false};
+    {
+        LOCK(m_callbacks_mutex);
+        dispatch->registering = false;
+        if (m_dispatch == dispatch && dispatch->generation == generation) {
+            dispatch->fallback.reset();
+            if (dispatch->promote_requested && dispatch->delayed) {
+                dispatch->fallback = dispatch->generation;
+                ++dispatch->generation;
+                dispatch->registering = true;
+                dispatch->delayed = false;
+                promote = true;
+            }
+        }
+    }
+    if (promote) ScheduleProcessQueue(std::move(dispatch));
+}
+
+void SerialTaskRunner::PromoteInitialDispatch()
+{
+    std::shared_ptr<Dispatch> dispatch;
+    {
+        LOCK(m_callbacks_mutex);
+        if (!m_are_callbacks_running && m_dispatch && m_dispatch->delayed) {
+            m_dispatch->promote_requested = true;
+            if (!m_dispatch->registering) {
+                dispatch = m_dispatch;
+                dispatch->fallback = dispatch->generation;
+                ++dispatch->generation;
+                dispatch->registering = true;
+                dispatch->delayed = false;
+            }
+        }
+    }
+    if (dispatch) ScheduleProcessQueue(std::move(dispatch));
 }
 #endif
 
@@ -224,13 +307,27 @@ std::function<void()> SerialTaskRunner::PopCallback()
 }
 #endif
 
+#if defined(__APPLE__) && defined(__x86_64__)
+void SerialTaskRunner::ProcessQueue(std::shared_ptr<Dispatch> dispatch, uint64_t generation)
+#else
 void SerialTaskRunner::ProcessQueue()
+#endif
 {
     std::function<void()> callback;
     {
+#if defined(__APPLE__) && defined(__x86_64__)
+        LOCK(m_callbacks_mutex);
+        if (dispatch && (m_dispatch != dispatch || !m_process_queue_scheduled ||
+            (generation != dispatch->generation && generation != dispatch->fallback))) return;
+        // Claim both possible generations of this ticket under the queue lock.
+        // An obsolete closure cannot clear another logical reservation.
+        m_dispatch.reset();
+        m_process_queue_scheduled = false;
+#else
         LOCK(m_callbacks_mutex);
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
         m_process_queue_scheduled = false;
+#endif
 #endif
         if (m_are_callbacks_running) return;
         if (m_callbacks_pending.empty()) return;
@@ -286,22 +383,60 @@ void SerialTaskRunner::ProcessQueue()
 
 void SerialTaskRunner::insert(std::function<void()> func)
 {
+#if defined(__APPLE__) && defined(__x86_64__)
+    Insert(std::move(func), /*immediate=*/false);
+#else
     {
         LOCK(m_callbacks_mutex);
         m_callbacks_pending.emplace_back(std::move(func));
-#if defined(__APPLE__) && defined(__x86_64__)
-        // Enqueue and reserve the scheduler turn in one critical section.
-        // The running consumer or the reserved turn will observe this callback.
-        if (m_are_callbacks_running || m_process_queue_scheduled) return;
-        m_process_queue_scheduled = true;
-#endif
     }
-#if defined(__APPLE__) && defined(__x86_64__)
-    ScheduleProcessQueue();
-#else
     MaybeScheduleProcessQueue();
 #endif
 }
+
+#if defined(__APPLE__) && defined(__x86_64__)
+void SerialTaskRunner::Insert(std::function<void()> func, bool immediate)
+{
+    std::shared_ptr<Dispatch> dispatch;
+    {
+        LOCK(m_callbacks_mutex);
+        m_callbacks_pending.emplace_back(std::move(func));
+        if (m_are_callbacks_running || m_dispatch_stopped) return;
+        if (!m_process_queue_scheduled) {
+            dispatch = ReserveDispatch(/*delayed=*/!immediate);
+        } else if (immediate && m_dispatch->delayed) {
+            m_dispatch->promote_requested = true;
+            if (!m_dispatch->registering) {
+                dispatch = m_dispatch;
+                dispatch->fallback = dispatch->generation;
+                ++dispatch->generation;
+                dispatch->registering = true;
+                dispatch->delayed = false;
+            }
+        }
+    }
+    if (dispatch) ScheduleProcessQueue(std::move(dispatch));
+}
+
+void SerialTaskRunner::insertImmediate(std::function<void()> func)
+{
+    Insert(std::move(func), /*immediate=*/true);
+}
+
+void SerialTaskRunner::stop() noexcept
+{
+    try {
+        {
+            LOCK(m_callbacks_mutex);
+            m_dispatch_stopped = true;
+        }
+        PromoteInitialDispatch();
+    } catch (...) {
+        // Allocation failure leaves the old reservation and all work intact.
+        // Shutdown stops the scheduler next, then flushes without any timer.
+    }
+}
+#endif
 
 void SerialTaskRunner::flush()
 {
@@ -323,6 +458,40 @@ size_t SerialTaskRunner::size()
 #ifdef __APPLE__
 bool SerialTaskRunner::waitForPendingAtMost(size_t limit)
 {
+#if defined(__APPLE__) && defined(__x86_64__)
+    WAIT_LOCK(m_callbacks_mutex, lock);
+    if (m_callbacks_pending.size() <= limit) return true;
+    ++m_capacity_waiters;
+    m_capacity_wait_limit = std::max(m_capacity_wait_limit, limit);
+    struct UnregisterWaiter {
+        size_t& waiters;
+        size_t& wait_limit;
+        ~UnregisterWaiter() { if (--waiters == 0) wait_limit = 0; }
+    } unregister{m_capacity_waiters, m_capacity_wait_limit};
+    std::shared_ptr<Dispatch> dispatch;
+    // Registration and promotion refer to the same queue state. New idle
+    // reservations also stay immediate until the last capacity waiter leaves.
+    if (!m_are_callbacks_running && m_dispatch && m_dispatch->delayed) {
+        m_dispatch->promote_requested = true;
+        if (!m_dispatch->registering) {
+            dispatch = m_dispatch;
+            dispatch->fallback = dispatch->generation;
+            ++dispatch->generation;
+            dispatch->registering = true;
+            dispatch->delayed = false;
+        }
+    }
+    {
+        REVERSE_LOCK(lock, m_callbacks_mutex);
+        if (dispatch) ScheduleProcessQueue(std::move(dispatch));
+    }
+    // REVERSE_LOCK reacquires on exceptional exit too, so the registration
+    // guard always updates its referenced counters while this lock is held.
+    m_capacity.wait(lock, [this, limit]() EXCLUSIVE_LOCKS_REQUIRED(m_callbacks_mutex) {
+        return m_callbacks_pending.size() <= limit;
+    });
+    return true;
+#else
     WAIT_LOCK(m_callbacks_mutex, lock);
     if (m_callbacks_pending.size() <= limit) return true;
 
@@ -333,6 +502,7 @@ bool SerialTaskRunner::waitForPendingAtMost(size_t limit)
     });
     if (--m_capacity_waiters == 0) m_capacity_wait_limit = 0;
     return true;
+#endif
 }
 #endif
 

@@ -7,6 +7,9 @@
 
 #include <cstddef>
 #include <functional>
+#if defined(__APPLE__) && defined(__x86_64__)
+#include <utility>
+#endif
 
 namespace util {
 
@@ -21,7 +24,7 @@ class TaskRunnerInterface
 public:
     virtual ~TaskRunnerInterface() = default;
 
-#if defined(__APPLE__) && defined(__aarch64__)
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
     /** Stop the background worker before the caller flushes remaining tasks. */
     virtual void stop() {}
 #endif
@@ -37,6 +40,10 @@ public:
      */
 
     virtual void insert(std::function<void()> func) = 0;
+#if defined(__APPLE__) && defined(__x86_64__)
+    /** Insert a barrier without an optional initial dispatch delay. */
+    virtual void insertImmediate(std::function<void()> func) { insert(std::move(func)); }
+#endif
 
     /**
      * Forces the processing of all pending events.

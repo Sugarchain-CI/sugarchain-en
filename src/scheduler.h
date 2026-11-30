@@ -14,7 +14,11 @@
 #include <condition_variable>
 #include <cstddef>
 #if defined(__APPLE__) && defined(__x86_64__)
+#include <atomic>
+#include <cstdint>
 #include <deque>
+#include <memory>
+#include <optional>
 #endif
 #include <functional>
 #include <list>
@@ -156,6 +160,26 @@ private:
     std::list<std::function<void()>> m_callbacks_pending GUARDED_BY(m_callbacks_mutex);
 #endif
     bool m_are_callbacks_running GUARDED_BY(m_callbacks_mutex) = false;
+#if defined(__APPLE__) && defined(__x86_64__)
+    friend struct SchedulerWaiterTestAccess;
+    const std::chrono::microseconds m_initial_dispatch_delay;
+    bool m_dispatch_stopped GUARDED_BY(m_callbacks_mutex){false};
+    struct Dispatch {
+        uint64_t generation{0};
+        std::optional<uint64_t> fallback;
+        bool registering{false};
+        bool promote_requested{false};
+        bool delayed{false};
+    };
+    struct DispatchOwner {
+        std::atomic<SerialTaskRunner*> runner;
+        explicit DispatchOwner(SerialTaskRunner* value) : runner{value} {}
+    };
+    const std::shared_ptr<DispatchOwner> m_dispatch_owner;
+    // One ticket per reserved turn, not per callback. Scheduler closures keep
+    // obsolete tickets alive so a new reservation cannot reuse their identity.
+    std::shared_ptr<Dispatch> m_dispatch GUARDED_BY(m_callbacks_mutex);
+#endif
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     bool m_process_queue_scheduled GUARDED_BY(m_callbacks_mutex){false};
 #endif
@@ -167,15 +191,32 @@ private:
 
     void MaybeScheduleProcessQueue() EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
 #if defined(__APPLE__) && defined(__x86_64__)
-    void ScheduleProcessQueue() EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+    std::shared_ptr<Dispatch> ReserveDispatch(bool delayed) EXCLUSIVE_LOCKS_REQUIRED(m_callbacks_mutex);
+    void ScheduleProcessQueue(std::shared_ptr<Dispatch> dispatch) EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+    void PromoteInitialDispatch() EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+    void Insert(std::function<void()> func, bool immediate) EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
 #endif
 #ifdef __APPLE__
     std::function<void()> PopCallback() EXCLUSIVE_LOCKS_REQUIRED(m_callbacks_mutex);
 #endif
+#if defined(__APPLE__) && defined(__x86_64__)
+    void ProcessQueue(std::shared_ptr<Dispatch> dispatch = {}, uint64_t generation = 0) EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+#else
     void ProcessQueue() EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+#endif
 
 public:
+#if defined(__APPLE__) && defined(__x86_64__)
+    /** A delayed policy requires stopping scheduler servicing before teardown.
+     * A queue barrier alone does not drain obsolete deferred closures. */
+    explicit SerialTaskRunner(CScheduler& scheduler LIFETIMEBOUND, std::chrono::microseconds initial_dispatch_delay = std::chrono::microseconds{0})
+        : m_scheduler{scheduler}, m_initial_dispatch_delay{initial_dispatch_delay}, m_dispatch_owner{std::make_shared<DispatchOwner>(this)} {}
+    ~SerialTaskRunner() override;
+    void insertImmediate(std::function<void()> func) override EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+    void stop() noexcept override EXCLUSIVE_LOCKS_REQUIRED(!m_callbacks_mutex);
+#else
     explicit SerialTaskRunner(CScheduler& scheduler LIFETIMEBOUND) : m_scheduler{scheduler} {}
+#endif
 
     /**
      * Add a callback to be executed. Callbacks are executed serially
