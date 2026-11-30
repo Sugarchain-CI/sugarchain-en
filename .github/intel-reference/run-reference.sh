@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+readonly here work="${RUNNER_TEMP:?}/intel-current-reference"
+export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer
+export MACOSX_DEPLOYMENT_TARGET=14.0 LC_ALL=en_US.UTF-8 TZ=UTC GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0
+test "$(uname -s)" = Darwin
+test "$(uname -m)" = x86_64
+test -d "$DEVELOPER_DIR"
+test ! -e "$work"
+mkdir -p "$work/logs" "$work/tmp" "$work/sender"
+export TMPDIR="$work/tmp"
+source "$here/stage-lib.sh"
+stage packet-configuration python3 "$here/packet-helper.py" config
+stage host python3 "$here/reference-metadata.py" host "$work"
+cc=$(xcrun -f clang)
+cxx=$(xcrun -f clang++)
+sdk=$(xcrun --sdk macosx --show-sdk-path)
+sdk_version=$(xcrun --sdk macosx --show-sdk-version)
+xcodebuild -version >"$work/xcode-version.txt"
+grep -q 'Xcode 26.1.1' "$work/xcode-version.txt"
+grep -q 'Build version 17B100' "$work/xcode-version.txt"
+cat >"$work/thread-api-abi.c" <<'C'
+#include <libproc.h>
+#include <stddef.h>
+#include <stdio.h>
+int main(void) {
+    printf("{\"bytes\":%zu,\"user_offset\":%zu,\"system_offset\":%zu,\"name_offset\":%zu,\"id64_flavor\":%d}\n",
+        sizeof(struct proc_threadinfo), offsetof(struct proc_threadinfo,pth_user_time),
+        offsetof(struct proc_threadinfo,pth_system_time), offsetof(struct proc_threadinfo,pth_name), PROC_PIDTHREADID64INFO);
+    return 0;
+}
+C
+stage thread-api-abi-build "$cc" -isysroot "$sdk" -mmacosx-version-min=14.0 "$work/thread-api-abi.c" -o "$work/thread-api-abi"
+stage thread-api-abi "$work/thread-api-abi"
+stage thread-api-selftest python3 "$here/message_thread_macos.py"
+stage thread-api-verified python3 "$here/reference-metadata.py" thread-abi "$work"
+stage calibrator-inputs python3 "$here/reference-metadata.py" calibrator-inputs "$work" "$here/calibration"
+stage calibrator-signature codesign --verify --strict "$here/calibration/cpu-calibrator-macos-x86_64"
+stage calibrator-kat "$here/calibration/cpu-calibrator-macos-x86_64" --kat
+stage calibrator-verified python3 "$here/reference-metadata.py" calibrator "$work" "$here/calibration"
+packet_url=$(python3 "$here/packet-helper.py" url)
+stage packet-download curl --fail --location --connect-timeout 30 --max-time 600 --retry 3 --output "$work/cross-packet.tar.gz" "$packet_url"
+stage packet-extract python3 "$here/packet-helper.py" extract "$work"
+stage shipping-verified python3 "$here/packet-helper.py" prepare "$work"
+stage discovery python3 "$here/reference-metadata.py" discover "$work" "$work/test_bitcoin"
+stage tests-validationinterface "$work/test_bitcoin" --run_test=validationinterface_tests --report_level=short --log_level=test_suite
+stage tests-scheduler "$work/test_bitcoin" --run_test=scheduler_tests --report_level=short --log_level=test_suite
+stage tests-yield "$work/test_bitcoin" --run_test=scheduler_tests/serial_callbacks_yield_to_ready_scheduler_tasks --report_level=short --log_level=test_suite
+stage tests-blocked-wake "$work/test_bitcoin" --run_test=scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked --report_level=short --log_level=test_suite
+stage tests-exception-stop "$work/test_bitcoin" --run_test=scheduler_tests/serial_callbacks_resume_after_exception_and_stop --report_level=short --log_level=test_suite
+stage units-verified python3 "$here/reference-metadata.py" units "$work"
+stage profile-app python3 "$here/packet-helper.py" profile "$work"
+stage download-sender curl --fail --location --connect-timeout 30 --max-time 300 --retry 3 --output "$work/sender.tar.gz" \
+    https://github.com/decryp2kanon/sugarchain-en/releases/download/v31.1.2-en.12/sugarchain-en-31.1.2-macos-x86_64-cli.tar.gz
+printf '%s  %s\n' af0509f58fdd1cb4b4ab01c36d70694ded68ee27d3c620bc7145b2b020bcc742 "$work/sender.tar.gz" | shasum -a 256 -c -
+stage sender-extract tar -xzf "$work/sender.tar.gz" -C "$work/sender"
+gzip -dc "$here/fixture/regtest-100000.dat.gz" >"$work/regtest-100000.dat"
+stage identities python3 "$here/reference-run.py" identities "$work"
+stage calibration-before "$here/calibration/cpu-calibrator-macos-x86_64" --run
+stage reference python3 "$here/reference-run.py" reference "$work"
+stage calibration-after "$here/calibration/cpu-calibrator-macos-x86_64" --run
+stage profiles python3 "$here/reference-run.py" profiles "$work"
