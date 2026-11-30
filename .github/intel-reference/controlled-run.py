@@ -13,8 +13,8 @@ from normal_receipts import clean, compact
 HERE = Path(__file__).resolve().parent
 A_SOURCE = "12ed17dbb76b3d260aa24a1323ad43c91628eeb6"
 A_TREE = "a1c24722ca83e284a2215d7b660987aa210f5314"
-B_SOURCE = "fc120c0a412a7a6d142483a124a1b8f8f267e1ef"
-B_TREE = "6409cda74f74b174b1b5aab64475e6f6629fda58"
+B_SOURCE = "b2a3c36f245925f47157e8c7a02927c8c195a46b"
+B_TREE = "f4d459ffef80a77a23cdccad1a53db00b918b8c4"
 spec = importlib.util.spec_from_file_location("boundary_telemetry", HERE / "host-telemetry.py")
 telemetry = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(telemetry)
@@ -64,7 +64,7 @@ def one(work, pins, row):
         "--sender", sender["path"], "--receiver", receiver["path"], "--fixture", str(work / "regtest-100000.dat"),
         "--fixture-info", str(HERE / "fixture/fixture-info.json"), "--work-dir", str(work / row["name"]),
         "--platform", "macos", "--arch", "x86_64", "--trials", "1", "--trial-seconds", "300",
-        "--archive-sha256", receiver["archive_sha256"], "--runtime-label", "fixed-shipping-native-ab-v6-" + row["arm"],
+        "--archive-sha256", receiver["archive_sha256"], "--runtime-label", "fixed-shipping-native-ab-v7-" + row["arm"],
         "--runtime-source", runtime["source"], "--runtime-tree", runtime["tree"], "--sender-runtime-source", A_SOURCE,
         "--sender-sha256", sender["sha256"], "--receiver-sha256", receiver["sha256"],
         "--message-probe", str(HERE / "message_thread_macos.py")]

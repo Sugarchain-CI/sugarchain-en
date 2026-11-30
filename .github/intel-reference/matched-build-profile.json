@@ -1,16 +1,10 @@
 {
-  "status": "matched-build-profiles",
   "baseline_source": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
-  "candidate_source": "fc120c0a412a7a6d142483a124a1b8f8f267e1ef",
+  "candidate_source": "b2a3c36f245925f47157e8c7a02927c8c195a46b",
+  "candidate_tree": "f4d459ffef80a77a23cdccad1a53db00b918b8c4",
   "compiler_core_version": "19.1.7",
-  "minimum_macos": "14.0",
-  "sdk_archive_sha256": "9600fa93644df674ee916b5e2c8a6ba8dacf631996a65dc922d003b98b5ea3b1",
+  "evidence": "Completed actual E producer profile/compiler/linker receipts compared to retained En12 pins",
   "files": {
-    "profile.json": {
-      "a_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
-      "b_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
-      "byte_identical": true
-    },
     "clang-version.txt": {
       "a_sha256": "d55fcb3e9abb393ac95ffffa5fe52c13c79abead018abb911a0f46a324b0f91d",
       "b_sha256": "d55fcb3e9abb393ac95ffffa5fe52c13c79abead018abb911a0f46a324b0f91d",
@@ -20,11 +14,15 @@
       "a_sha256": "f102713ef5dd314c001d2eb9a634230e1feb8f742cf1bef422cc35f93d3dd22b",
       "b_sha256": "f102713ef5dd314c001d2eb9a634230e1feb8f742cf1bef422cc35f93d3dd22b",
       "byte_identical": true
+    },
+    "profile.json": {
+      "a_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
+      "b_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
+      "byte_identical": true
     }
   },
+  "minimum_macos": "14.0",
   "scope": "Actual retained producer receipts; no compiler execution or native timing",
-  "source_paths_are_local_evidence_only": [
-    "/mnt/DATA-WD-16TB/codex-temp-overflow/20261128T231156-500eda9199c2/x86_64",
-    "/mnt/DATA-WD-16TB/codex-temp-overflow/20261130T165310-685ff3c3ec6a/intel-macos-fc-v4/macos/x86_64"
-  ]
+  "sdk_archive_sha256": "9600fa93644df674ee916b5e2c8a6ba8dacf631996a65dc922d003b98b5ea3b1",
+  "status": "matched-build-profiles"
 }

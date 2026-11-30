@@ -11,8 +11,8 @@ import subprocess
 import sys
 from native_inputs import command, digest, qt_inventory, require, tree_identity, write
 
-SOURCE = "fc120c0a412a7a6d142483a124a1b8f8f267e1ef"
-TREE = "6409cda74f74b174b1b5aab64475e6f6629fda58"
+SOURCE = "b2a3c36f245925f47157e8c7a02927c8c195a46b"
+TREE = "f4d459ffef80a77a23cdccad1a53db00b918b8c4"
 UNITS = {
     "tests-validationinterface": "validationinterface_tests",
     "tests-scheduler": "scheduler_tests",
@@ -20,6 +20,7 @@ UNITS = {
     "tests-blocked-wake": "scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked",
     "tests-exception-stop": "scheduler_tests/serial_callbacks_resume_after_exception_and_stop",
 }
+NEW_UNIT_CASES = {'serial_callbacks_initial_dispatch_and_promotion': 'tests-scheduler', 'serial_callbacks_promote_registration_in_flight': 'tests-scheduler', 'serial_callbacks_capacity_promotes_initial_dispatch': 'tests-scheduler', 'serial_callbacks_stop_and_flush_deferred_dispatch': 'tests-scheduler', 'serial_callbacks_deferred_owner_teardown': 'tests-scheduler', 'validation_barrier_requests_immediate_dispatch': 'tests-validationinterface', 'serial_callbacks_new_turn_with_capacity_waiter': 'tests-scheduler', 'serial_callbacks_stop_with_active_capacity_waiter': 'tests-scheduler'}
 
 
 def source_identity(work):
@@ -83,7 +84,7 @@ def discover(work, binary):
     response = subprocess.run([str(binary), "--list_content"], text=True, capture_output=True)
     require(response.returncode == 0, "Unit discovery failed")
     content = response.stdout + response.stderr
-    names = {name.rsplit("/", 1)[-1] for name in UNITS.values()}
+    names = {name.rsplit("/", 1)[-1] for name in UNITS.values()} | set(NEW_UNIT_CASES)
     require(all(len(re.findall(r"^\s*" + re.escape(name) + r"\*\s*$", content, re.MULTILINE)) == 1 for name in names),
             "A required enabled unit is absent")
     write(work / "unit-discovery.json", {"status": "passed", "required_names": sorted(names), "exit_code": response.returncode})
@@ -95,7 +96,15 @@ def units(work):
     require(len(selected) == len(UNITS) and {row["stage"] for row in selected} == set(UNITS), "Missing or duplicated unit exit receipts")
     require(all(row["exit_code"] == 0 and "--run_test=" + UNITS[row["stage"]] in row["argv"] for row in selected), "A unit failed or used the wrong filter")
     require(json.loads((work / "unit-discovery.json").read_text())["status"] == "passed", "Unit discovery did not pass")
-    write(work / "unit-results.json", {"status": "passed", "required_invocations": selected})
+    covered = {}
+    for name, stage in NEW_UNIT_CASES.items():
+        content = (work / "logs" / (stage + ".log")).read_text()
+        counts = {phase: len(re.findall(r'\b' + phase + r' test case "' + re.escape(name) + r'"', content))
+                  for phase in ("Entering", "Leaving")}
+        require(counts == {"Entering": 1, "Leaving": 1}, "A new enabled unit was not completed exactly once: " + name)
+        covered[name] = {"stage": stage, **counts}
+    write(work / "unit-results.json", {"status": "passed", "required_invocations": selected,
+          "new_coalescing_cases_completed": covered})
 
 
 def calibrator_inputs(work, directory):
