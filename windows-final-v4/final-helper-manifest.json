@@ -1,0 +1,34 @@
+{
+  "schema": 4,
+  "files": [
+    {
+      "name": "win_source_attestation.py",
+      "bytes": 3920,
+      "sha256": "1de7612b5baec8a952fdc8322d3e79b2e6594cb5dbb96739c4bde5e0b3bac9e0"
+    },
+    {
+      "name": "prepare-runtime-v4.py",
+      "bytes": 10036,
+      "sha256": "5af511a8139b43f57d4673f2dd2f77cfa83b2afb575c3a6d20e5e4c1b7ed4a37"
+    },
+    {
+      "name": "run-windows-pairs-v4.py",
+      "bytes": 24701,
+      "sha256": "9d046227ebf9ed823ae57cbfe4306dd82861691b26a485d4c050ced1444797d1"
+    },
+    {
+      "name": "summarize-windows-v3.py",
+      "bytes": 8627,
+      "sha256": "652cdbcfa34fea14163059c3ff4b82b3555f560bab50fec8b80f0e2fe454c271"
+    },
+    {
+      "name": "TOTAL_TIME_GATE_CLARIFICATION.json",
+      "bytes": 1248,
+      "sha256": "30c36206c4eec74203f7813c3ecfbb5102958b52edf35e0993ad333d9073d642"
+    }
+  ],
+  "measurement_started": false,
+  "case_schedule_unchanged": true,
+  "candidate_source": "5f27f57b751e07d241e9da68ae3c6efc9f7dc2e6",
+  "all_gate_logic_retained": true
+}
