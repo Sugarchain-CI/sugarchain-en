@@ -1,0 +1,33 @@
+{
+  "schema": 3,
+  "files": [
+    {
+      "name": "TOTAL_TIME_GATE_CLARIFICATION.json",
+      "bytes": 1248,
+      "sha256": "30c36206c4eec74203f7813c3ecfbb5102958b52edf35e0993ad333d9073d642"
+    },
+    {
+      "name": "win_source_attestation.py",
+      "bytes": 3920,
+      "sha256": "1de7612b5baec8a952fdc8322d3e79b2e6594cb5dbb96739c4bde5e0b3bac9e0"
+    },
+    {
+      "name": "prepare-runtime-v3.py",
+      "bytes": 10036,
+      "sha256": "77672fb8d90e83878240a5a7f06a5802070223e9eb9beb00b3859fb969b1c7c7"
+    },
+    {
+      "name": "run-windows-pairs-v3.py",
+      "bytes": 24701,
+      "sha256": "af9c4e2a19c0e8a868030f155d0bf5b4d77518425cf2b9e10ee1761992c6672b"
+    },
+    {
+      "name": "summarize-windows-v3.py",
+      "bytes": 8627,
+      "sha256": "652cdbcfa34fea14163059c3ff4b82b3555f560bab50fec8b80f0e2fe454c271"
+    }
+  ],
+  "measurement_started": false,
+  "case_schedule_unchanged": true,
+  "canonical_gui_startup_source_gate_retained": true
+}
