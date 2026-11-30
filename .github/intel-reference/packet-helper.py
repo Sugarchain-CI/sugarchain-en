@@ -15,8 +15,8 @@ import zipfile
 from native_inputs import digest, macho_identity, require, same_code, write
 
 HERE = Path(__file__).resolve().parent
-SOURCE = '4188effebf1ec8213b81e823f90c0e1a02fa0706'
-TREE = 'a755c2a06def46c9785bf62bb8b207763540252a'
+SOURCE = '80ddaf2d56ce8b6b4dd387e5a4abd2e21a52ed6d'
+TREE = '18b921d52019d19db151ada7d681a0dc1b92bea3'
 
 
 def config():

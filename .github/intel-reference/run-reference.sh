@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-readonly here work="${RUNNER_TEMP:?}/intel-controlled-I3-v13"
+readonly here work="${RUNNER_TEMP:?}/intel-controlled-J-v15"
 export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer
 export MACOSX_DEPLOYMENT_TARGET=14.0 LC_ALL=en_US.UTF-8 TZ=UTC GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0
 test "$(uname -s)" = Darwin
@@ -50,6 +50,7 @@ stage tests-yield "$work/test_bitcoin" --run_test=scheduler_tests/serial_callbac
 stage tests-blocked-wake "$work/test_bitcoin" --run_test=scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked --report_level=short --log_level=test_suite
 stage tests-exception-stop "$work/test_bitcoin" --run_test=scheduler_tests/serial_callbacks_resume_after_exception_and_stop --report_level=short --log_level=test_suite
 stage tests-getdata-lock-scope "$work/test_bitcoin" --run_test=net_tests/sendmessages_getdata_reservations_and_socket_lock_scope --report_level=short --log_level=test_suite
+stage tests-message-wakes "$work/test_bitcoin" --run_test=net_tests/message_handler_pending_wakes_are_latched:net_tests/message_handler_signal_wakes_and_interrupts:net_tests/message_batches_bound_work_and_respect_termination:net_tests/accepted_peer_wakes_message_handler --report_level=short --log_level=test_suite
 stage units-verified python3 "$here/reference-metadata.py" units "$work"
 stage baseline-cli-download curl --fail --location --connect-timeout 30 --max-time 300 --retry 3 --output "$work/baseline-cli.tar.gz" "$(python3 "$here/stock-a.py" url cli)"
 stage baseline-gui-download curl --fail --location --connect-timeout 30 --max-time 300 --retry 3 --output "$work/baseline-gui.zip" "$(python3 "$here/stock-a.py" url gui)"
