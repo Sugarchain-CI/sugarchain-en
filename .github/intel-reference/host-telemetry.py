@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Bounded read-only native-host diagnostics. Never collect process arguments."""
+"""Fixed boundary-only host snapshots. No background or timed-work sampling."""
 import datetime
 import json
 import os
 from pathlib import Path
-import signal
+import re
 import subprocess
 import sys
-import threading
 import time
 
-STOP = threading.Event()
-INTERVAL = 5.0
 
 
 def run(argv, limit=4096):
@@ -41,34 +38,27 @@ def processes():
             "semantics": "OS displayed ps %CPU; not a proved phase CPU counter. comm is basename only; argv is never queried."}
 
 
-def snapshot(index):
-    result = {"sequence": index, "observed_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+def snapshot(label):
+    result = {"boundary": label, "observed_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "monotonic_ns": time.perf_counter_ns(), "loadavg": list(os.getloadavg()), "processes": processes()}
     result["vm_stat"] = run(["/usr/bin/vm_stat"], 2400)
-    if index % 3 == 0:
-        result["thermal_status"] = run(["/usr/bin/pmset", "-g", "therm"], 1200)
-        result["nominal_frequency_and_thermal_sysctl"] = run(["/usr/sbin/sysctl", "hw.cpufrequency",
-            "hw.cpufrequency_min", "hw.cpufrequency_max", "machdep.xcpm.cpu_thermal_level"], 1200)
-        result["frequency_semantics"] = "Nominal/configuration sysctl values only; actual per-core frequency and hypervisor steal time are not measured."
+    result["thermal_status"] = run(["/usr/bin/pmset", "-g", "therm"], 1200)
+    result["nominal_frequency_and_thermal_sysctl"] = run(["/usr/sbin/sysctl", "hw.cpufrequency",
+        "hw.cpufrequency_min", "hw.cpufrequency_max", "machdep.xcpm.cpu_thermal_level"], 1200)
+    result["frequency_semantics"] = "Nominal/configuration sysctl values only; actual per-core frequency and hypervisor steal time are not measured."
+    result["read_only_boundary_only"] = True
     return result
 
 
-def main():
-    signal.signal(signal.SIGTERM, lambda *_: STOP.set())
-    signal.signal(signal.SIGINT, lambda *_: STOP.set())
-    target = Path(sys.argv[1])
-    with target.open("x") as output:
-        index = 0
-        while not STOP.is_set():
-            start = time.monotonic()
-            try: value = snapshot(index)
-            except Exception as exc: value = {"sequence": index, "error": type(exc).__name__ + ": " + str(exc)[:240]}
-            output.write(json.dumps(value, separators=(",", ":")) + "\n")
-            output.flush()
-            index += 1
-            STOP.wait(max(0, INTERVAL - (time.monotonic() - start)))
-        output.write(json.dumps({"status": "stopped", "snapshots": index, "pid": os.getpid(), "read_only": True}) + "\n")
-        output.flush()
+def record(work, label):
+    require_label = re.fullmatch(r"[A-Za-z0-9._-]+", label)
+    if not require_label: raise ValueError("Invalid fixed boundary label")
+    target = Path(work) / "host-telemetry.jsonl"
+    previous = [json.loads(line) for line in target.read_text().splitlines()] if target.exists() else []
+    if any(item.get("boundary") == label for item in previous): raise ValueError("Never resample a recorded boundary")
+    try: value = snapshot(label)
+    except Exception as exc: value = {"boundary": label, "error": type(exc).__name__ + ": " + str(exc)[:240]}
+    with target.open("a") as output: output.write(json.dumps(value, separators=(",", ":")) + "\n")
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": record(Path(sys.argv[1]), sys.argv[2])

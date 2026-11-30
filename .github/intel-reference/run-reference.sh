@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-readonly here work="${RUNNER_TEMP:?}/intel-controlled-v5"
+readonly here work="${RUNNER_TEMP:?}/intel-controlled-v6"
 export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer
 export MACOSX_DEPLOYMENT_TARGET=14.0 LC_ALL=en_US.UTF-8 TZ=UTC GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0
 test "$(uname -s)" = Darwin
@@ -55,18 +55,6 @@ stage baseline-gui-download curl --fail --location --connect-timeout 30 --max-ti
 stage baseline-verified python3 "$here/stock-a.py" prepare "$work"
 gzip -dc "$here/fixture/regtest-100000.dat.gz" >"$work/regtest-100000.dat"
 stage identities python3 "$here/controlled-run.py" identities "$work"
-host_monitor_pid=
-cleanup_monitor() {
-    local original=$?
-    if [[ -n "$host_monitor_pid" ]]; then
-        kill -TERM "$host_monitor_pid" 2>/dev/null || true
-        wait "$host_monitor_pid" || true
-    fi
-    return "$original"
-}
-trap cleanup_monitor EXIT
-python3 "$here/host-telemetry.py" "$work/host-telemetry.jsonl" >"$work/logs/host-telemetry.log" 2>&1 &
-host_monitor_pid=$!
 for number in 1 2 3; do
     stage "warmup-$number" python3 "$here/calibration-run.py" "$work" "warmup-$number"
 done
@@ -75,7 +63,4 @@ stage calibration-before python3 "$here/calibration-run.py" "$work" calibration-
 stage prelude-stability python3 "$here/stability-gate.py" "$work"
 stage controlled-cases python3 "$here/controlled-run.py" run "$work"
 stage calibration-after python3 "$here/calibration-run.py" "$work" calibration-after
-kill -TERM "$host_monitor_pid"
-wait "$host_monitor_pid"
-host_monitor_pid=
 stage post-stability python3 "$here/stability-gate.py" "$work" post

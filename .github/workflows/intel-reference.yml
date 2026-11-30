@@ -1,4 +1,4 @@
-name: Controlled shipping Intel A/B v5
+name: Controlled Intel evidence collection v6
 
 on:
   push:
@@ -28,8 +28,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Run the fixed matched shipping A/B confirmation
+      - name: Collect the fixed matched shipping A/B evidence
         run: bash .github/intel-reference/run-reference.sh
       - name: Preserve bounded reference evidence in ordinary logs
         if: always()
-        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-v5"
+        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-v6"

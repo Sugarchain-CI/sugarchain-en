@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixed same-host shipping A/B; preserve every observation and qualification."""
 import json
+import importlib.util
 import os
 from pathlib import Path
 import statistics
@@ -14,6 +15,9 @@ A_SOURCE = "12ed17dbb76b3d260aa24a1323ad43c91628eeb6"
 A_TREE = "a1c24722ca83e284a2215d7b660987aa210f5314"
 B_SOURCE = "fc120c0a412a7a6d142483a124a1b8f8f267e1ef"
 B_TREE = "6409cda74f74b174b1b5aab64475e6f6629fda58"
+spec = importlib.util.spec_from_file_location("boundary_telemetry", HERE / "host-telemetry.py")
+telemetry = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(telemetry)
 
 
 def schedule():
@@ -50,6 +54,7 @@ def one(work, pins, row):
     receiver, sender = runtime[row["interface"]], pins["sender"]
     require(digest(Path(receiver["path"])) == receiver["sha256"] and digest(Path(sender["path"])) == sender["sha256"],
             "An immutable executable changed before its case")
+    telemetry.record(work, row["name"] + "-before")
     isolated = work / (row["name"] + "-home")
     isolated.mkdir(mode=0o700)
     env = {key: value for key, value in os.environ.items() if not key.startswith(("DYLD_", "QT_", "XDG_"))}
@@ -59,7 +64,7 @@ def one(work, pins, row):
         "--sender", sender["path"], "--receiver", receiver["path"], "--fixture", str(work / "regtest-100000.dat"),
         "--fixture-info", str(HERE / "fixture/fixture-info.json"), "--work-dir", str(work / row["name"]),
         "--platform", "macos", "--arch", "x86_64", "--trials", "1", "--trial-seconds", "300",
-        "--archive-sha256", receiver["archive_sha256"], "--runtime-label", "fixed-shipping-native-ab-v5-" + row["arm"],
+        "--archive-sha256", receiver["archive_sha256"], "--runtime-label", "fixed-shipping-native-ab-v6-" + row["arm"],
         "--runtime-source", runtime["source"], "--runtime-tree", runtime["tree"], "--sender-runtime-source", A_SOURCE,
         "--sender-sha256", sender["sha256"], "--receiver-sha256", receiver["sha256"],
         "--message-probe", str(HERE / "message_thread_macos.py")]
@@ -73,12 +78,20 @@ def one(work, pins, row):
               "receiver_sha256": receiver["sha256"], "sender_sha256": sender["sha256"], "exit_code": completed.returncode,
               **compact(raw), "timing": raw.get("timing"), "message_handler_user_cpu": raw.get("message_handler_user_cpu")}
     write(work / (row["name"] + "-compact.json"), result)
+    telemetry.record(work, row["name"] + "-after")
     require(clean(raw), "Owned cleanup is unproved; stop before the next case")
     require(digest(Path(receiver["path"])) == receiver["sha256"] and digest(Path(sender["path"])) == sender["sha256"],
             "An immutable executable changed during its case")
     require(completed.returncode == 0 and receipt.get("status") == "passed" and receipt.get("profiled") is False,
             "Normal correctness gates failed")
     require(raw.get("two_header_passes_verified") is True, "Normal PRESYNC proof missing")
+    cpu = raw.get("message_handler_user_cpu", {})
+    if cpu.get("status") == "qualified":
+        identity = cpu["identity"]
+        require(identity["pid"] == raw["cleanup"]["receiver"]["pid"] and identity["unique_tid"] and
+                identity["process_start_identity"] and identity["counter_unit"] == "ns" and
+                cpu.get("thread_name", identity.get("thread_name")) == "b-msghand",
+                "Qualified CPU receipt contradicts the actual owned process/thread identity")
     return result
 
 
@@ -105,16 +118,20 @@ def comparison(cases):
 
 
 def run(work):
-    require(json.loads((work / "prelude-stability.json").read_text())["status"] == "passed", "Prelude gate did not pass")
+    prelude = json.loads((work / "prelude-stability.json").read_text())
+    require(prelude["status"] == "collected" and type(prelude["model_eligible"]) is bool,
+            "Prelude integrity/quality evidence is missing")
     pins = json.loads((work / "controlled-pins.json").read_text())
     result = {"status": "running", "baseline_source": A_SOURCE, "candidate_source": B_SOURCE,
               "schedule": schedule(), "cases": [], "comparison": None, "mainnet_duration_forecast": None}
+    result.update(evidence_protocol="v6", prelude_model_eligible=prelude["model_eligible"],
+                  performance_quality_does_not_replace_fixed_cases=True)
     try:
         for row in schedule():
             result["cases"].append(one(work, pins, row))
             write(work / "controlled-result.json", result)
         result["comparison"] = comparison(result["cases"])
-        result["status"] = "correctness-passed"
+        result["status"] = "evidence-collected-correctness-passed"
     except Exception as exc:
         result.update(status="failed", error=type(exc).__name__ + ": " + str(exc))
         raise
@@ -175,7 +192,9 @@ def emit(work):
     event("END", {"workflow_sha": os.environ.get("GITHUB_SHA"), "baseline_source": A_SOURCE, "candidate_source": B_SOURCE,
         "fixed_schedule_cases": 16, "exported_cases": len(cases), "calibration_records": count,
         "stage_records": stage_count, "telemetry_records": telemetry_count, "profiles": 0,
-        "all_records_bounded_below_bytes": 60000, "mainnet_duration_forecast": None})
+        "all_records_bounded_below_bytes": 60000, "mainnet_duration_forecast": None,
+        "evidence_protocol": "v6", "quality_or_performance_retries": 0,
+        "telemetry_scope": "Fixed before/after boundaries only; never during a timed kernel or complete case"})
 
 
 if __name__ == "__main__":
