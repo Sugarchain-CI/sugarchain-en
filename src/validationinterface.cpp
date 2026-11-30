@@ -253,7 +253,7 @@ void ValidationSignals::BlockConnected(const ChainstateRole& role, const std::sh
 
 void ValidationSignals::MempoolTransactionsRemovedForBlock(const std::vector<RemovedMempoolTransactionInfo>& txs_removed_for_block, unsigned int nBlockHeight)
 {
-#if defined(__APPLE__) && defined(__x86_64__)
+#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     if (txs_removed_for_block.empty()) {
         // Historical blocks still advance fee-estimator heights. Keep every
         // queued notification, without storing two copies of an empty vector.
