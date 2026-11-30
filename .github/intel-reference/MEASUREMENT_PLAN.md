@@ -1,4 +1,4 @@
-# Controlled Intel candidate L evidence collection v18
+# Controlled Intel L discovery recovery v19
 
 L source979a1e40c9318ce0066c25b06e573829137fd316 / tree1fc0e63e8b4c247eaca3c30035f53a1a11f4e319 changes only the Intel macOS block-write buffer capacity to1MiB and keeps two existing I/O regression fixtures above the current bound. Root completed actual local build, packaging and all-seven strong runtime proof. The actual canonical inventory has94 rebuilt objects and ten changed paths.
 
@@ -8,6 +8,6 @@ Preserve the corrected K acquisition/model implementation: sixteen fixed CLI/GUI
 
 Candidate runtime fields remain unbound until root creates a new admitted final carrier from actual packet publication. The local qualified packet is packet-L-pending; root publishes identical bytes under its immutable versioned prefix. Source/build/proof hashes and94/ten inventory are mandatory. The frozen eight L packet tools, duplicate/path/type archive gates, source/profile gates and full Mach-O TLS/zero-fill/runtime identities remain unchanged.
 
-The watcher requires complete16/6/35/44 acquisition, exact source/tree/run/head and API/YAML name Controlled Intel candidate L evidence collection v18. The analyzer independently requires35 distinct successful stages, seven unit invocations and15 affected-case proofs. Calibration six remains unchanged. No stale34-stage, six-unit,13-proof or24-object gate is inherited. Future run/head/config fields remain NULL until actual registration. Shell waiting captures full ordinary raw logs; no AI polling or automatic workflow retry occurs.
+The watcher requires complete16/6/35/44 acquisition, exact source/tree/run/head and API/YAML name Controlled Intel L discovery recovery v19. The analyzer independently requires35 distinct successful stages, seven unit invocations and15 affected-case proofs. Calibration six remains unchanged. No stale34-stage, six-unit,13-proof or24-object gate is inherited. Future run/head/config fields remain NULL until actual registration. Shell waiting captures full ordinary raw logs; no AI polling or automatic workflow retry occurs.
 
 Use one standard public macos-15-intel job, read-only repository permission and immutable checkout; no Larger Runner, artifact/cache upload, general CI, release or model action is performed by this preparation. Preserve K and all earlier records. Reference indices are not production mainnet duration forecasts.

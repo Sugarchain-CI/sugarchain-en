@@ -87,7 +87,7 @@ def discover(work, binary):
     response = subprocess.run([str(binary), "--list_content"], text=True, capture_output=True)
     require(response.returncode == 0, "Unit discovery failed")
     content = response.stdout + response.stderr
-    names = {name.rsplit("/", 1)[-1] for name in UNITS.values()} | set(NEW_UNIT_CASES)
+    names = {name.rsplit("/", 1)[-1] for selector in UNITS.values() for name in selector.split(":")} | set(NEW_UNIT_CASES)
     require(all(len(re.findall(r"^\s*" + re.escape(name) + r"\*\s*$", content, re.MULTILINE)) == 1 for name in names),
             "A required enabled unit is absent")
     write(work / "unit-discovery.json", {"status": "passed", "required_names": sorted(names), "exit_code": response.returncode})
