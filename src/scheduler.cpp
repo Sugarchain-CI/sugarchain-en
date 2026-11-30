@@ -259,11 +259,11 @@ void SerialTaskRunner::ProcessQueue()
         }
     } raiicallbacksrunning(this);
 
-#if defined(__APPLE__) && defined(__x86_64__)
+#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     const auto deadline{std::chrono::steady_clock::now() + 1ms};
 #endif
     callback();
-#if defined(__APPLE__) && defined(__x86_64__)
+#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     callback = {};
     // Amortize short callback bursts while preserving the deadline for other tasks.
     for (size_t processed{1}; processed < 16; ++processed) {
@@ -272,7 +272,12 @@ void SerialTaskRunner::ProcessQueue()
         {
             LOCK(m_callbacks_mutex);
             if (m_callbacks_pending.empty()) break;
+#ifdef __APPLE__
             next = PopCallback();
+#else
+            next = std::move(m_callbacks_pending.front());
+            m_callbacks_pending.pop_front();
+#endif
         }
         next();
     }

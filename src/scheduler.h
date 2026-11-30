@@ -106,8 +106,10 @@ public:
 
 private:
 #if defined(__APPLE__) && defined(__x86_64__)
-    friend class SerialTaskRunner;
     friend struct SchedulerWaiterTestAccess;
+#endif
+#if (defined(__APPLE__) && defined(__x86_64__)) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
+    friend class SerialTaskRunner;
 
     bool StopRequested() const EXCLUSIVE_LOCKS_REQUIRED(!newTaskMutex)
     {
