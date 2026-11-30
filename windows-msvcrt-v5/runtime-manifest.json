@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "purpose": "Isolated native Windows A/D inputs; not a production release",
+  "files": [
+    {
+      "name": "product-msvcrt-A.zip",
+      "bytes": 36271184,
+      "sha256": "4cbcf682abca42289041f0e1f38a754fbd2d95a9d984541564c95c91f009af8a",
+      "variant": "A",
+      "crt": "msvcrt",
+      "kind": "product-zip",
+      "source": "4972fa975359436dae815a7214fc6a4eb66c0859",
+      "tree": "f05e6dd71e8f15b7252c9a217fbcda075e47f671",
+      "executables": [
+        {
+          "relative_path": "sugarchain-en-31.1.2-windows-x86_64-msvcrt-portable/daemon/sugarchain-cli.exe",
+          "name": "sugarchain-cli.exe",
+          "sha256": "4f5f6162b675d44aff9fd6c64d3f17868fc0eed0dd909b570fd0dc5abffb819b"
+        },
+        {
+          "relative_path": "sugarchain-en-31.1.2-windows-x86_64-msvcrt-portable/daemon/sugarchaind.exe",
+          "name": "sugarchaind.exe",
+          "sha256": "696afcb39763534e3cbdac633a52d77c0140588f9df02ee6f121fe1ea4050c27"
+        },
+        {
+          "relative_path": "sugarchain-en-31.1.2-windows-x86_64-msvcrt-portable/sugarchain-qt.exe",
+          "name": "sugarchain-qt.exe",
+          "sha256": "cac525654c22f4f17f42e9b52860e3e379cb4677dad02372def36d655b94040f"
+        }
+      ]
+    },
+    {
+      "name": "tests-msvcrt-A.zip",
+      "bytes": 14007058,
+      "sha256": "affe81c3f8927c6cb08fcbe5970c72a63fde2300616ab0a2cf29c645af11ede0",
+      "variant": "A",
+      "crt": "msvcrt",
+      "kind": "focused-test-zip",
+      "source": "4972fa975359436dae815a7214fc6a4eb66c0859",
+      "tree": "f05e6dd71e8f15b7252c9a217fbcda075e47f671",
+      "executables": [
+        {
+          "relative_path": "test_bitcoin.exe",
+          "name": "test_bitcoin.exe",
+          "sha256": "c7c4ace62fbc39f65d8b93843b737d44ed6a8152ca199c2e259316cf12da0ae9"
+        }
+      ],
+      "original_debug_image_sha256": "e600e4beca501d25647ddae080b74c79a1d5e085c408eced7d381395b353c48b",
+      "mapped_non_debug_sections_identical": true
+    },
+    {
+      "name": "product-msvcrt-B.zip",
+      "bytes": 36271413,
+      "sha256": "163e8d947d4ba3dd4837e8221e51820b85df1162bf3549c5bbb1fc980e220b71",
+      "variant": "B",
+      "crt": "msvcrt",
+      "kind": "product-zip",
+      "source": "5f27f57b751e07d241e9da68ae3c6efc9f7dc2e6",
+      "tree": "4db4685193009fe24d0a9a7ce24cd57d2c69f597",
+      "executables": [
+        {
+          "relative_path": "sugarchain-en-31.1.2-windows-x86_64-msvcrt-portable/daemon/sugarchain-cli.exe",
+          "name": "sugarchain-cli.exe",
+          "sha256": "d94f7dbfb63f9965190e11816f8348616fedc22c81acd4f235b14309d40ec17d"
+        },
+        {
+          "relative_path": "sugarchain-en-31.1.2-windows-x86_64-msvcrt-portable/daemon/sugarchaind.exe",
+          "name": "sugarchaind.exe",
+          "sha256": "580ce2ac140208746b258521cbc5ca1f7284e0306a3f44f177caac6e5316107e"
+        },
+        {
+          "relative_path": "sugarchain-en-31.1.2-windows-x86_64-msvcrt-portable/sugarchain-qt.exe",
+          "name": "sugarchain-qt.exe",
+          "sha256": "e79db1ad08208cf59e83aa424509767b690e02f0b115a7b1351c9fb6e814479e"
+        }
+      ]
+    },
+    {
+      "name": "tests-msvcrt-B.zip",
+      "bytes": 14014637,
+      "sha256": "57d3b9e01665db850791290d2121cdc1d49aa8f2f4f18b9e61bc007d53eaa5ae",
+      "variant": "B",
+      "crt": "msvcrt",
+      "kind": "focused-test-zip",
+      "source": "5f27f57b751e07d241e9da68ae3c6efc9f7dc2e6",
+      "tree": "4db4685193009fe24d0a9a7ce24cd57d2c69f597",
+      "executables": [
+        {
+          "relative_path": "test_bitcoin.exe",
+          "name": "test_bitcoin.exe",
+          "sha256": "7ba4cb23c03346a9e8908ce6aa00f77d986cda46d4f3e3a320f354f8d46577b1"
+        }
+      ],
+      "original_debug_image_sha256": "c1aa51c3de8e91e012dfeec08134efdef283daf3bc07b60072b8ec3dbe356de7",
+      "mapped_non_debug_sections_identical": true
+    }
+  ],
+  "general_ci": false,
+  "native_execution_pending": true
+}
