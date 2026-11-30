@@ -1,0 +1,71 @@
+{
+  "purpose": "unscored native Windows KAT, owned-thread API self-test and frozen synchronization harness transfer",
+  "files": [
+    {
+      "name": "normal-regtest-message-probe.py",
+      "bytes": 23847,
+      "sha256": "4b1edf74b9ae26fb222d363d29686d2c802bb66afe5cd28cb45124ef03937f33"
+    },
+    {
+      "name": "en8-regtest-presync.py",
+      "bytes": 25258,
+      "sha256": "01b1ebcebf9a651f005f7646c8ae30000d7e7aa11bb16ef503addc213f7693bb"
+    },
+    {
+      "name": "resource_metrics.py",
+      "bytes": 952,
+      "sha256": "e4f2e41ec321303f0ddefcef9eac5f1277afc34ca70cfc5d573e55008b726814"
+    },
+    {
+      "name": "resource_linux.py",
+      "bytes": 1601,
+      "sha256": "26a40740e4c927e1cc210fda5887b32eecf2a4f881869915fada52858b12b23a"
+    },
+    {
+      "name": "resource_windows.py",
+      "bytes": 3375,
+      "sha256": "8b1e4d457b36ef0893776f4624fafa4f3b20a08c58fff3f46834c1b250203d6d"
+    },
+    {
+      "name": "resource_macos.py",
+      "bytes": 4208,
+      "sha256": "35978058c6ce4bb9c4a4ef838d36c39dce7eeec71d2709d0a08748722cd9e643"
+    },
+    {
+      "name": "fixture-info.json",
+      "bytes": 1277,
+      "sha256": "10ebd0e14f78ce034c26d1c3d187eb20a3734f3f24b9a69debb69c813c7099a8"
+    },
+    {
+      "name": "regtest-100000.dat.gz",
+      "bytes": 7390498,
+      "sha256": "70d6a0822f479904bd9be2af530471669a337ec163c788c7acde93965420ab3b"
+    },
+    {
+      "name": "probe-thread.py",
+      "bytes": 15517,
+      "sha256": "3781eedae48ae2842da6458bd7a266a1be8817c94e4d98e97a9dc2253169bbd4"
+    },
+    {
+      "name": "run-normal-harness.py",
+      "bytes": 1166,
+      "sha256": "112553a2edf582db193f13821860a4b3e7db4bc148a39e0645abc1aed1400289"
+    },
+    {
+      "name": "native-selfcheck.py",
+      "bytes": 2947,
+      "sha256": "7407586b1013eb12a69272af075bf6eadc2508a1392059cfdbd9c3d1bb2db845"
+    },
+    {
+      "name": "cpu-calibrator-ucrt.exe",
+      "bytes": 1762304,
+      "sha256": "0f31ed36010ac5bc913915be5075df89b8717a412f161a94a440a6fef512e1e1"
+    },
+    {
+      "name": "known-answer-vectors.json",
+      "bytes": 466,
+      "sha256": "2c57c67d7427bbb964ed74075c3164998c3a1fc1c9a8fd31f16c0df94d32c0d0"
+    }
+  ],
+  "scored_benchmark_executed": false
+}

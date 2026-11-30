@@ -1,0 +1,12 @@
+{
+  "protocol": "r14-hwcal-v1",
+  "independent_oracle": "Python unsigned64 scalar implementation; 64 rounds; seed order defined in source",
+  "vectors": [
+    "ab3effe11cb0b5bf",
+    "8371410c902b2a1c",
+    "15797257f9bcff82",
+    "429fcf61524f5e94"
+  ],
+  "source_sha256": "59fe3c1b439391c912b42685632457d3222e4f34a5ea905cbd47f8b7d1585d00",
+  "workload_note": "2^25 iterations per stream selected before any full timing; two streams; fixed for all target hosts."
+}
