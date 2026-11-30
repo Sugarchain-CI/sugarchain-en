@@ -97,7 +97,7 @@ public:
 ValidationSignals::ValidationSignals(std::unique_ptr<util::TaskRunnerInterface> task_runner)
     : m_internals{std::make_unique<ValidationSignalsImpl>(std::move(task_runner))} {}
 
-#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+#if defined(__APPLE__) && defined(__aarch64__)
 ValidationSignals::~ValidationSignals()
 {
     StopBackgroundCallbacks();
@@ -159,19 +159,11 @@ void ValidationSignals::SyncWithValidationInterfaceQueue()
 {
     AssertLockNotHeld(cs_main);
     // Block until the validation queue drains
-#if defined(__APPLE__) && defined(__x86_64__)
-    // Keep the completion state alive even if promotion throws after enqueue.
-    auto promise{std::make_shared<std::promise<void>>()};
-    auto future{promise->get_future()};
-    m_internals->m_task_runner->insertImmediate([promise] { promise->set_value(); });
-    future.wait();
-#else
     std::promise<void> promise;
     CallFunctionInValidationInterfaceQueue([&promise] {
         promise.set_value();
     });
     promise.get_future().wait();
-#endif
 }
 
 #ifdef __APPLE__
