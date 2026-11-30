@@ -11,8 +11,8 @@ import subprocess
 import sys
 from native_inputs import command, digest, qt_inventory, require, tree_identity, write
 
-SOURCE = "b2a3c36f245925f47157e8c7a02927c8c195a46b"
-TREE = "f4d459ffef80a77a23cdccad1a53db00b918b8c4"
+SOURCE = "b09dbd35135471764f441315b9517af88273ac34"
+TREE = "ab02e1c3c3bee6cd0785885de38b0cab2e0ab194"
 UNITS = {
     "tests-validationinterface": "validationinterface_tests",
     "tests-scheduler": "scheduler_tests",
@@ -20,7 +20,7 @@ UNITS = {
     "tests-blocked-wake": "scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked",
     "tests-exception-stop": "scheduler_tests/serial_callbacks_resume_after_exception_and_stop",
 }
-NEW_UNIT_CASES = {'serial_callbacks_initial_dispatch_and_promotion': 'tests-scheduler', 'serial_callbacks_promote_registration_in_flight': 'tests-scheduler', 'serial_callbacks_capacity_promotes_initial_dispatch': 'tests-scheduler', 'serial_callbacks_stop_and_flush_deferred_dispatch': 'tests-scheduler', 'serial_callbacks_deferred_owner_teardown': 'tests-scheduler', 'validation_barrier_requests_immediate_dispatch': 'tests-validationinterface', 'serial_callbacks_new_turn_with_capacity_waiter': 'tests-scheduler', 'serial_callbacks_stop_with_active_capacity_waiter': 'tests-scheduler'}
+NEW_UNIT_CASES = {'scheduler_idle_spin_dispatches_enqueued_work': 'tests-scheduler', 'scheduler_idle_spin_wait_registration_handoff': 'tests-scheduler', 'scheduler_idle_spin_future_head_and_mock_forward': 'tests-scheduler', 'scheduler_idle_spin_future_deadline_not_early': 'tests-scheduler', 'scheduler_idle_spin_stop_and_drain': 'tests-scheduler', 'scheduler_idle_spin_budget_expires_to_wait': 'tests-scheduler', 'scheduler_idle_spin_exception_accounting': 'tests-scheduler', 'scheduler_idle_spin_preserves_other_worker_wakeup': 'tests-scheduler'}
 
 
 def source_identity(work):

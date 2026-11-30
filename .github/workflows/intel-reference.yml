@@ -1,4 +1,4 @@
-name: Controlled Intel evidence collection v7
+name: Controlled Intel evidence collection v8
 
 on:
   push:
@@ -32,4 +32,4 @@ jobs:
         run: bash .github/intel-reference/run-reference.sh
       - name: Preserve bounded reference evidence in ordinary logs
         if: always()
-        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-v7"
+        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-v8"
