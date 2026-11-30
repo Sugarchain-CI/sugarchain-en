@@ -1,4 +1,4 @@
-# Controlled Intel candidate I comparison
+# Controlled Intel candidate I2 comparison
 
 Preparation only. Candidate source/tree and all packet bindings remain NULL. The first packet-configuration stage rejects this carrier before downloading or executing product code. A source commit alone does not qualify a shipping packet.
 
@@ -13,3 +13,5 @@ The evidence protocol remains unchanged: three fixed unscored warmups, precheck,
 Raw acceptance still requires GUI median improvement of at least 5% with at least three of four faster pairs, and CLI median regression of at most 5%. Hardware-index acceptance retains the unchanged conservative median and individual upper-bound gates. A successful job alone does not establish either result. The index is a fixed Regtest comparison, not a Mainnet completion forecast.
 
 Use one public standard macos-15-intel measurement job, read-only repository permissions, immutable checkout, no artifact/cache uploads, no Larger Runner and no general CI or release. Keep source, packet, policy, probes and calibration fixed before observations. Do not retry unchanged source for a favorable host or alter thresholds after results. All prior G, v9 and earlier results remain preserved. The legacy adapter runtime label still contains v8; actual candidate identity is bound separately by source/tree and executable/archive hashes.
+
+I2 changes only the fixture setup after the prior I run failed before any timed case. All trial counts, acceptance/quality/math and9 completion proofs remain unchanged. The full test_suite logs still supply exact Entering/Leaving evidence; failure export only removes exact disabled-skipped lines and retains original length/hash and explicit truncation metadata.

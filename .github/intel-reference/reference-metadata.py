@@ -11,8 +11,8 @@ import subprocess
 import sys
 from native_inputs import command, digest, qt_inventory, require, tree_identity, write
 
-SOURCE = '5ce0d32d10a1b32319b51ebfc52a136afdfb1054'
-TREE = '9db6861fae2e990fda1730a3928af371275fbb8b'
+SOURCE = '2610b85225a3f5d73dc5435d8928bca9c49b0e73'
+TREE = '9840a8a3d68e28043a006f345784144d7090d691'
 UNITS = {
     "tests-validationinterface": "validationinterface_tests",
     "tests-scheduler": "scheduler_tests",

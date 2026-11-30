@@ -23,8 +23,22 @@ PY
         printf 'INTEL_NATIVE_STAGE_FAIL %s exit=%s duration_seconds=%s\n' "$name" "$code" "$((SECONDS - started))"
         python3 - "$work/logs/$name.log" <<'PY'
 from pathlib import Path
-import sys
-print(Path(sys.argv[1]).read_bytes()[-6000:].decode('utf-8',errors='replace'))
+import base64, hashlib, json, re, sys
+data=Path(sys.argv[1]).read_bytes()
+ansi=re.compile(rb'\[[0-?]*[ -/]*[@-~]')
+noise=re.compile(rb'^(?:[^:\r\n]+:[0-9]+: )?Test (?:suite|case) "[^"\r\n]*" is skipped because disabled$')
+kept=[];removed=0
+for line in data.splitlines(keepends=True):
+    clean=ansi.sub(b'',line).strip()
+    if noise.fullmatch(clean): removed+=1
+    else: kept.append(line)
+selected=b''.join(kept);limit=65536
+complete=len(selected)<=limit
+segments=[('complete',selected)] if complete else [('head-32768',selected[:32768]),('tail-32768',selected[-32768:])]
+print('INTEL_STAGE_FAILURE_LOG_JSON='+json.dumps({'full_bytes':len(data),'full_sha256':hashlib.sha256(data).hexdigest(),'disabled_skip_lines_removed':removed,'relevant_bytes':len(selected),'relevant_complete':complete,'truncated':not complete,'original_private_log_unchanged':True},separators=(',',':')))
+for segment,value in segments:
+    for offset in range(0,max(1,len(value)),16384):
+        print('INTEL_STAGE_FAILURE_DATA_JSON='+json.dumps({'segment':segment,'offset':offset,'base64':base64.b64encode(value[offset:offset+16384]).decode('ascii')},separators=(',',':')))
 PY
     fi
     return "$code"
