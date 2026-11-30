@@ -1,0 +1,758 @@
+{
+  "TLS_policy": "All file-backed sections including type0x11; zero-fill1/0xc/0x12 VM layout exact; DWARF/debug and LINKEDIT excluded.",
+  "actual_affected_objects": 18,
+  "all_input_hashes_unchanged": true,
+  "build": false,
+  "native_execution": false,
+  "producer": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261130T165310-685ff3c3ec6a/intel-macos-I3-incremental-v1/macos/x86_64",
+  "profile_unstripped_sha256": {
+    "sugarchain-qt": "68a542dcbac6e1c421cd6a6b6d98557ea0731bf2a13108006ab11d62045a9f2c",
+    "test_bitcoin": "ca5098e3a4e251a95789def8708aa236a4f14b9823c0db0434ebefee771b73d6"
+  },
+  "program_count": 7,
+  "programs": {
+    "sugarchain": {
+      "compiled_sha256": "f217f5c75be2cdd04d9e18d7dd6b823810bf7cbf81c0a139d3d2e1d2be2aa262",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 64,
+          "sha256": "2ef4656d02cfb45347e2bb830799aab79d899ae45081de2a4906fe1290b69b93",
+          "vm_address": 4295122944
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "c00b6581641533b7d3f7b6bce6886db47a51ffdd9ada402c214696dc4bd474ac",
+          "vm_address": 4295123008
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 128,
+          "sha256": "39090bb11fb6266fc404e04cfce6849718f1dd802decf94fcf7792bc863996a9",
+          "vm_address": 4295122400
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 2480,
+          "sha256": "45adc04edf71d21c9d0ef70b38c3bd64ba73794e700975783ce2b355200fc7ee",
+          "vm_address": 4295119920
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 1072,
+          "sha256": "6b32a139be8536292bbd341021e713a2d3f4463bf72f7c8a6b2a88dc81e94119",
+          "vm_address": 4295118848
+        },
+        "__TEXT,__const": {
+          "bytes": 152,
+          "sha256": "b6863c819ebe7fab80aa07626be17096a28140a1686746fd6efba600d357bfb2",
+          "vm_address": 4295111552
+        },
+        "__TEXT,__cstring": {
+          "bytes": 6800,
+          "sha256": "5a8e2fa820958cec3cb446ce69274be31631d96d6be09afcf672ca7c8471c150",
+          "vm_address": 4295104752
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 5688,
+          "sha256": "0519e5b5ef6e56076791aa8e754b8a35bdad1e1f1ef3631ac6be0f48845ec3a6",
+          "vm_address": 4295099064
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 32,
+          "sha256": "cc7362b0807b9fa517fe7dfea1ce16f9ec2cc2306355a2d0a6bf8d8202bb588e",
+          "vm_address": 4295099032
+        },
+        "__TEXT,__literals": {
+          "bytes": 8,
+          "sha256": "da837c0c8bc2aad844105a19f31d7fc93300d28c180c732aca670acb321c9bb0",
+          "vm_address": 4295111712
+        },
+        "__TEXT,__stubs": {
+          "bytes": 600,
+          "sha256": "d01e8695785907763944c602034bf519415213f58436e4eb790ebcf50a815b64",
+          "vm_address": 4295098432
+        },
+        "__TEXT,__text": {
+          "bytes": 125904,
+          "sha256": "8a5b5c68532b0307c199f3d652666e260376620c9552d68e4e3e6f94bbd83e4a",
+          "vm_address": 4294972528
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 4940,
+          "sha256": "951a252f4fa3933895c089de884339fb25bac2a9888d34e3e8e7c6a6ae0990a5",
+          "vm_address": 4295111720
+        }
+      },
+      "shipping_sha256": "c7c0baf17d597dcc26d66903cce28ea6b27cfdde689c9a6f467e281ab181b983",
+      "stage_sha256": {
+        "installed": "f217f5c75be2cdd04d9e18d7dd6b823810bf7cbf81c0a139d3d2e1d2be2aa262",
+        "signed_staging": "c7c0baf17d597dcc26d66903cce28ea6b27cfdde689c9a6f467e281ab181b983"
+      },
+      "status": "passed",
+      "uuid": "4c4c44d555553144a19e87ff24eb28e3",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 336,
+          "type": 1,
+          "vm_address": 4295123680
+        },
+        "__DATA,__common": {
+          "bytes": 504,
+          "type": 1,
+          "vm_address": 4295123168
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 128,
+          "type": 18,
+          "vm_address": 4295123040
+        }
+      }
+    },
+    "sugarchain-cli": {
+      "compiled_sha256": "df20371af9638c1209d498897d8c9bd6a4bc5f7c59713fa4068f5aaf4a7b18db",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 432,
+          "sha256": "4e4141fb90848fc2eb1acf00f0f7884b5f309f7024c68e42f76575664c412347",
+          "vm_address": 4295434240
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "c1a154a3ea57f6249d765399c2fb16e0154e0b8442b57e9a3113ef03bb5409fc",
+          "vm_address": 4295434672
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 128,
+          "sha256": "afae2c5d9bd799a06ad02e62c5db97b725bdee5dee6eea0af1d96d79252fd542",
+          "vm_address": 4295431360
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 3600,
+          "sha256": "b15d322c758831e550082da0ef91556ee47374dcf8aabc74c5e8cb35df13fdb2",
+          "vm_address": 4295427760
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 1712,
+          "sha256": "21785f74e05a9db724ce2669e611542b3f5579fd0d019809a83abaef98e70279",
+          "vm_address": 4295426048
+        },
+        "__TEXT,__const": {
+          "bytes": 1752,
+          "sha256": "a3e648d9207e0bd7a54086a53daaf735c3dcaab34b99041abebf77ff2ec9fd73",
+          "vm_address": 4295404272
+        },
+        "__TEXT,__cstring": {
+          "bytes": 32290,
+          "sha256": "610a19af0a65e74d17f4010b99a6da9bdf846f64b53bcecd972fa56da51422c6",
+          "vm_address": 4295371572
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 12940,
+          "sha256": "92a99d2887a35d1e1eaf13dc3bec1c01f49c3918bd1408525bc921928d9dd936",
+          "vm_address": 4295406024
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 36,
+          "sha256": "a0625c31f1bdcc101d87587a692d556c9975c5dcedd916187386666daf312521",
+          "vm_address": 4295371536
+        },
+        "__TEXT,__literals": {
+          "bytes": 388,
+          "sha256": "c571976d861423fd9452a1bc65e6fea351e1598e0ca539ed63beb142c6f62219",
+          "vm_address": 4295403872
+        },
+        "__TEXT,__stubs": {
+          "bytes": 1038,
+          "sha256": "841d0537443e8bf181a243bfb3dcd2ef0336014c314c18871c14179ec7b5962c",
+          "vm_address": 4295370496
+        },
+        "__TEXT,__text": {
+          "bytes": 397968,
+          "sha256": "01fcfde82499ea4f8147d01f1653b0046f748cf9120ee3de5014d144e60844d1",
+          "vm_address": 4294972528
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 5560,
+          "sha256": "57a669055c89986377445e2a687aedbb6c089d8a905fe3613ef905805587fcb2",
+          "vm_address": 4295418964
+        }
+      },
+      "shipping_sha256": "8966ce6d133af069daf530fd561e1383d7fce4dfa00034869e08d350f92d8f09",
+      "stage_sha256": {
+        "installed": "df20371af9638c1209d498897d8c9bd6a4bc5f7c59713fa4068f5aaf4a7b18db",
+        "signed_staging": "8966ce6d133af069daf530fd561e1383d7fce4dfa00034869e08d350f92d8f09"
+      },
+      "status": "passed",
+      "uuid": "4c4c447255553144a16abd4fc7002376",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 1408,
+          "type": 1,
+          "vm_address": 4295456736
+        },
+        "__DATA,__common": {
+          "bytes": 21896,
+          "type": 1,
+          "vm_address": 4295434832
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 128,
+          "type": 18,
+          "vm_address": 4295434704
+        }
+      }
+    },
+    "sugarchain-qt": {
+      "compiled_sha256": "68a542dcbac6e1c421cd6a6b6d98557ea0731bf2a13108006ab11d62045a9f2c",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 148792,
+          "sha256": "d2822298f2993e9799457922a460818d28f54a70d73570348691c2b06e5fa1da",
+          "vm_address": 4330550208
+        },
+        "__DATA,__objc_classrefs": {
+          "bytes": 2128,
+          "sha256": "8aaf50db9346458c2abe9ed25752f1bca94f44b9575f47a56c7ea70e9fcda340",
+          "vm_address": 4330508288
+        },
+        "__DATA,__objc_const": {
+          "bytes": 26072,
+          "sha256": "4fad94339f28a187c5c32e20db0820b525f5c5a50cc3c8e3d2ef6a5630e2d84a",
+          "vm_address": 4330524080
+        },
+        "__DATA,__objc_data": {
+          "bytes": 2080,
+          "sha256": "35359e714d59d4efdd2677dcb9e7a82058aa41bb63515296a007f2f0e738c33e",
+          "vm_address": 4330699000
+        },
+        "__DATA,__objc_ivar": {
+          "bytes": 680,
+          "sha256": "a7022a1c615a731f1030ae78472a9cf333812d6443bdca485cd5a5fdc24c7bac",
+          "vm_address": 4330701248
+        },
+        "__DATA,__objc_protorefs": {
+          "bytes": 8,
+          "sha256": "294afbaad397245353407266bd1c9d543ca4cc809a906c6b0c082daa220a23e8",
+          "vm_address": 4330701928
+        },
+        "__DATA,__objc_selrefs": {
+          "bytes": 13664,
+          "sha256": "79be157e826c944dd3c0c38ef3341ff20c6a5c76f73b2d8ad017755ce1f6c2a8",
+          "vm_address": 4330510416
+        },
+        "__DATA,__objc_superrefs": {
+          "bytes": 168,
+          "sha256": "17756fab7bf422644d0c8196804622618f0eda95de778ed010e66abb00cb5560",
+          "vm_address": 4330701080
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 264,
+          "sha256": "89a60e6cbcd2ebc4948c8cffe62350edb5e804d5ca20f6977fb0d7553bebffae",
+          "vm_address": 4330701936
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 7872,
+          "sha256": "1a61067d07cee5a3d89ce6bfee256be846aacff0cfa8a3be093b3de6013983a1",
+          "vm_address": 4330497664
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 470960,
+          "sha256": "d7a93ed4db971b83f29358dcbbe4fff83ce953c3e9dc7c518cce11c992f62754",
+          "vm_address": 4330026704
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 9936,
+          "sha256": "b78108335317f54fb3f3462d88a933f5d0371f4f6a885d1599d1c110b3587824",
+          "vm_address": 4330016768
+        },
+        "__DATA_CONST,__objc_catlist": {
+          "bytes": 176,
+          "sha256": "041bfc06dae8d55f7112f70be06ac21461c345b624a7a89158a48a1ce3fb3be2",
+          "vm_address": 4330505536
+        },
+        "__DATA_CONST,__objc_classlist": {
+          "bytes": 208,
+          "sha256": "3f9941b6c99be930289bfecfefd539ac168187bfd8d8665a1956442eed0e79cf",
+          "vm_address": 4330505712
+        },
+        "__DATA_CONST,__objc_imageinfo": {
+          "bytes": 8,
+          "sha256": "94039884329d3732c577860f40d0dfdf883ff89dac332f87216e692c08892fa2",
+          "vm_address": 4330506032
+        },
+        "__DATA_CONST,__objc_nlcatlist": {
+          "bytes": 8,
+          "sha256": "0035dbc433f0117076d47ac04b3a1aacbaa2830c43b47e65601a41dab8dd4a7f",
+          "vm_address": 4330506024
+        },
+        "__DATA_CONST,__objc_protolist": {
+          "bytes": 104,
+          "sha256": "83b5892ba0dce6879400247b9ffe81c94a6daf5aae5bd95de68ef4a8fab41391",
+          "vm_address": 4330505920
+        },
+        "__TEXT,.qtmimedatabase": {
+          "bytes": 45095,
+          "sha256": "b2f1d5104614ea1391ded740326dc464fdb03c3b780b969b1cd0eb586f68edaa",
+          "vm_address": 4329775104
+        },
+        "__TEXT,__const": {
+          "bytes": 9988135,
+          "sha256": "521e90a10eba79f705c6f18e624da7e831888657265c66d32c2880eba0dc0dde",
+          "vm_address": 4319767680
+        },
+        "__TEXT,__cstring": {
+          "bytes": 671547,
+          "sha256": "5910bd374a2fd31e8b5b54098098a104e195551f838b513b2ad97a23785d24ad",
+          "vm_address": 4319072448
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 541936,
+          "sha256": "0eca031bd941e4f25763c158ca5338f276440bf59596f5b17234eacb8e7c000f",
+          "vm_address": 4318500624
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 664,
+          "sha256": "b0defdd1df03a2c5118918a1bcb587cc546c146a157510c230b16b1bd86f0cdc",
+          "vm_address": 4318499960
+        },
+        "__TEXT,__literals": {
+          "bytes": 23656,
+          "sha256": "93f92283a1b1baf9a9cd1f76a308b47312494b1c3b967523cdfe1fe85299a543",
+          "vm_address": 4319744000
+        },
+        "__TEXT,__objc_methname": {
+          "bytes": 29881,
+          "sha256": "4242fd097c803757d271adab70fd8da50c90c410b8bfe291197e2672f8554080",
+          "vm_address": 4319042560
+        },
+        "__TEXT,__stubs": {
+          "bytes": 5448,
+          "sha256": "0a261a3d1b8f56b58fb8b39a047e48c5aa1cfd464a42e4f1a6fc3cf5a1353dcd",
+          "vm_address": 4318494512
+        },
+        "__TEXT,__text": {
+          "bytes": 23501760,
+          "sha256": "dddc5556f8f8c4be20869da7880ee2203ae71a0fc2685df35f81dda07061f817",
+          "vm_address": 4294992752
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 194648,
+          "sha256": "5a94e2ec28dce48b7eb440706784877cca97c15a789e12ff80487c208eeee5b9",
+          "vm_address": 4329820200
+        },
+        "__TEXT,__ustring": {
+          "bytes": 15888,
+          "sha256": "09e1c99a264a56ec532033761083c9b75e50e900f569226db9085497de0c5d3a",
+          "vm_address": 4329755824
+        }
+      },
+      "shipping_sha256": "80af2ac65b74a631c84b9cf48edd29ad969bf4b2a18583fcebe421a208e5349a",
+      "stage_sha256": {
+        "deploy_bundle": "1e8b0d5588e2363184bad1a202a2b5db0f801ebded5304b3675e2fb05693b5b9",
+        "installed": "68a542dcbac6e1c421cd6a6b6d98557ea0731bf2a13108006ab11d62045a9f2c",
+        "signed_staging": "80af2ac65b74a631c84b9cf48edd29ad969bf4b2a18583fcebe421a208e5349a",
+        "symbol_preserving_profile_gui": "68a542dcbac6e1c421cd6a6b6d98557ea0731bf2a13108006ab11d62045a9f2c"
+      },
+      "status": "passed",
+      "uuid": "4c4c44cf55553144a1cb59870b55a2bb",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 48784,
+          "type": 1,
+          "vm_address": 4330702464
+        },
+        "__DATA,__common": {
+          "bytes": 60624,
+          "type": 1,
+          "vm_address": 4330751248
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 256,
+          "type": 18,
+          "vm_address": 4330702208
+        }
+      }
+    },
+    "sugarchain-tx": {
+      "compiled_sha256": "e762e8f6794c5f5916417cbf5eabf8095317e600d33f566109fb6a9b34f8b160",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 64,
+          "sha256": "2ef4656d02cfb45347e2bb830799aab79d899ae45081de2a4906fe1290b69b93",
+          "vm_address": 4297515008
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "378c8618e6db7a01ce6fac863fbe50c1b131908a314eafeee9ada7ed2a1b0e0d",
+          "vm_address": 4297515072
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 10768,
+          "sha256": "a5d4ae469e5d5b3af50f2e814c81c5da7e35f348865a733bd741b94e01164b79",
+          "vm_address": 4297504112
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 1384,
+          "sha256": "7517aad68062a15d9855c3bf542ed2556ae74765819e8915c6bd629a4480ac91",
+          "vm_address": 4297502720
+        },
+        "__TEXT,__const": {
+          "bytes": 1155872,
+          "sha256": "b857f9a485303206a25959b061ad535473855325fa99805997b52cc65b3df9cb",
+          "vm_address": 4296336400
+        },
+        "__TEXT,__cstring": {
+          "bytes": 26519,
+          "sha256": "f0609982af884b40ec05b275b5e02489c57196fae72cee5b19170552ae7fad47",
+          "vm_address": 4296309868
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 36028,
+          "sha256": "26590f084956f69852757a080ab69071f7e42f99b2ed262c180447aa7ceb6422",
+          "vm_address": 4296273840
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 80,
+          "sha256": "353e3b3ec842f5313858ea18456e0c9d3dbc4fe1298bac244da07e425cc8285c",
+          "vm_address": 4296272160
+        },
+        "__TEXT,__literals": {
+          "bytes": 1600,
+          "sha256": "8ad6a5fcb69420f2863e1d1c6dd99eba0b2552e447be4d7d1f5baee8fd922d93",
+          "vm_address": 4296272240
+        },
+        "__TEXT,__stubs": {
+          "bytes": 798,
+          "sha256": "f1f61d959f55c04bbfdc9f3f60bbbc05c840b8197291b939cf85351a8c1f4d29",
+          "vm_address": 4296271360
+        },
+        "__TEXT,__text": {
+          "bytes": 1298912,
+          "sha256": "454c2ad3d6c1485a8341af61524ae04c9448a4540b14c83d367285fd959a9dd0",
+          "vm_address": 4294972448
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 7616,
+          "sha256": "de336a103084a2c5c4b1f92bd23304296ad929a5f5d98e4999f5c17b9717efa8",
+          "vm_address": 4297492272
+        }
+      },
+      "shipping_sha256": "a06f3b9e64224cea90ad8559658485b1b04004069fbd6bc520bf1435c0e3ac9a",
+      "stage_sha256": {
+        "installed": "e762e8f6794c5f5916417cbf5eabf8095317e600d33f566109fb6a9b34f8b160",
+        "signed_staging": "a06f3b9e64224cea90ad8559658485b1b04004069fbd6bc520bf1435c0e3ac9a"
+      },
+      "status": "passed",
+      "uuid": "4c4c449655553144a12584a3e9d843a5",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 1448,
+          "type": 1,
+          "vm_address": 4297515232
+        },
+        "__DATA,__common": {
+          "bytes": 992,
+          "type": 1,
+          "vm_address": 4297516688
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 128,
+          "type": 18,
+          "vm_address": 4297515104
+        }
+      }
+    },
+    "sugarchain-util": {
+      "compiled_sha256": "8802f3ca184367bdb9451b3f3ae8798754c69e42bc61bdeece91d31580cdddf1",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 64,
+          "sha256": "2ef4656d02cfb45347e2bb830799aab79d899ae45081de2a4906fe1290b69b93",
+          "vm_address": 4295286784
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "136e41dba9ad72f34baeb6c5045d819e3129c97b3a2453e2f1958dc24a0ba91f",
+          "vm_address": 4295286848
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 2640,
+          "sha256": "d0f3818819a413511b6841d2e88c24b019320f8254abde57c93299b537b7f958",
+          "vm_address": 4295283664
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 976,
+          "sha256": "902733a919a292f4be34603c141fa60370bfbefdd2248e904031a52268727452",
+          "vm_address": 4295282688
+        },
+        "__TEXT,__const": {
+          "bytes": 11408,
+          "sha256": "99e9081af3a35fca7fd2f10f9440eeec49fc35639e782f1a87bfdbd1ce381a69",
+          "vm_address": 4295262352
+        },
+        "__TEXT,__cstring": {
+          "bytes": 9050,
+          "sha256": "677d9e9dcae54a94cedc2aea5a0a7c549336a9d67c980b67e73b962f08f5912a",
+          "vm_address": 4295253292
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 7112,
+          "sha256": "892d15a1019fa602cc118c05ed71f459b70ee31c8ea2bdecce7073a5f8cb138a",
+          "vm_address": 4295246180
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 72,
+          "sha256": "ae286259b5044d6c4179c8771d9a19d0d3ac0552b1a1e87eb353afdbfa4a899d",
+          "vm_address": 4295245064
+        },
+        "__TEXT,__literals": {
+          "bytes": 1044,
+          "sha256": "fcb8da4018fe3f53a55aaf1d82d81d29cd08ca2549d71a3b8e3ebf449739b944",
+          "vm_address": 4295245136
+        },
+        "__TEXT,__stubs": {
+          "bytes": 552,
+          "sha256": "e98cd15b7714f0e0038e17b38a9d29663fb2e729c50ba3d33af242a05e173b42",
+          "vm_address": 4295244512
+        },
+        "__TEXT,__text": {
+          "bytes": 272063,
+          "sha256": "f2024d60d640496c1208da3e24fa93ef68118d7a87f457cfa0211e616ea19aca",
+          "vm_address": 4294972448
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 5148,
+          "sha256": "c47af4a737626eb398ca9a03ae8718ba681707323d7eab8d35f1e2b862009286",
+          "vm_address": 4295273760
+        }
+      },
+      "shipping_sha256": "52331616a322cc49f5d5cacf255c89c88bd24a66ec4f212ca19f503bd2847d6b",
+      "stage_sha256": {
+        "installed": "8802f3ca184367bdb9451b3f3ae8798754c69e42bc61bdeece91d31580cdddf1",
+        "signed_staging": "52331616a322cc49f5d5cacf255c89c88bd24a66ec4f212ca19f503bd2847d6b"
+      },
+      "status": "passed",
+      "uuid": "4c4c44a455553144a1c936b7e7179e80",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 1248,
+          "type": 1,
+          "vm_address": 4295287520
+        },
+        "__DATA,__common": {
+          "bytes": 512,
+          "type": 1,
+          "vm_address": 4295287008
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 128,
+          "type": 18,
+          "vm_address": 4295286880
+        }
+      }
+    },
+    "sugarchain-wallet": {
+      "compiled_sha256": "530b38f8ffc129174e200d64ba49464f02b77b3dc659ace07ccf331214da4e26",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 13544,
+          "sha256": "e962585a145cd0f9adefaf247c9f4a1c0933c943ae9d891ee9350fc2d46604d4",
+          "vm_address": 4299468800
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "effd580f37c56252561c064065b6ab4159fd37aec523c96274b8101c9444e760",
+          "vm_address": 4299482344
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 128,
+          "sha256": "f174ec9ab828a0edf627d534a37f18f9bacf3ca887075a393b38a345688ce528",
+          "vm_address": 4299466912
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 32528,
+          "sha256": "4766032c5a60d278c51840b470490b0cdc4f32d7e00201178d23dbc4d474a32c",
+          "vm_address": 4299434384
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 2440,
+          "sha256": "6fdf518d6f4d30d49e9ef9125b1584e4370c3de8f2d91d854ad69098b6ef62b8",
+          "vm_address": 4299431936
+        },
+        "__TEXT,__const": {
+          "bytes": 1197208,
+          "sha256": "1be23f2e37419245416402992342cacd98709ee5f6c4d9781da060d32e229919",
+          "vm_address": 4298053952
+        },
+        "__TEXT,__cstring": {
+          "bytes": 82834,
+          "sha256": "9f9f81e8ea3fb5dbaf582b73a2b2decc79687dc4d257d2f82b75ed661786b926",
+          "vm_address": 4299251168
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 72800,
+          "sha256": "3b043117fb205a0d8df891646b650a872c1e4bf02ae4df802f4367439370fade",
+          "vm_address": 4299334004
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 212,
+          "sha256": "79f9ae365607404a473300ef1f46371e1ac0d2e2da67a14f957c20a7fc405afe",
+          "vm_address": 4298050900
+        },
+        "__TEXT,__literals": {
+          "bytes": 2828,
+          "sha256": "919763d91aa25463c4cbef4d9c47acb9b902ef0951c9bfd8f05c8ccd1f3ee40f",
+          "vm_address": 4298051120
+        },
+        "__TEXT,__stubs": {
+          "bytes": 1506,
+          "sha256": "9c40e7c9ceee4208138685d882c51d6a1ab4b01afed4557b1df5004b61479d36",
+          "vm_address": 4298049392
+        },
+        "__TEXT,__text": {
+          "bytes": 3076864,
+          "sha256": "1076507058e060a7fe6705a99cbfe5bec00c046831b35aebed1f260b861080a5",
+          "vm_address": 4294972528
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 24824,
+          "sha256": "506810e0753f8bc102c74025b68a3ff0cdb86e5be66354107671d4e174ab0162",
+          "vm_address": 4299406804
+        }
+      },
+      "shipping_sha256": "72a77e21fbb47bf3def03ed6003b4968b535cc02d1b80d1afbf39dbbe4cf4934",
+      "stage_sha256": {
+        "installed": "530b38f8ffc129174e200d64ba49464f02b77b3dc659ace07ccf331214da4e26",
+        "signed_staging": "72a77e21fbb47bf3def03ed6003b4968b535cc02d1b80d1afbf39dbbe4cf4934"
+      },
+      "status": "passed",
+      "uuid": "4c4c44db55553144a16ebcf3e4eb7fb8",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 6336,
+          "type": 1,
+          "vm_address": 4299482496
+        },
+        "__DATA,__common": {
+          "bytes": 1104,
+          "type": 1,
+          "vm_address": 4299488832
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 128,
+          "type": 18,
+          "vm_address": 4299482368
+        }
+      }
+    },
+    "sugarchaind": {
+      "compiled_sha256": "a22b8e33c0014b370ce18370beaacc50467cc8ffec7ddcde7bd92b65d4ff8be2",
+      "excluded": "DWARF/debug, LINKEDIT symbols/signatures and genuine zero-fill file bytes; zero-fill VM layout remains exact. File-backed TLS type0x11 is included.",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 14544,
+          "sha256": "72d2aa8bd7bba15a825944d377cdaa99ed365c51dca6715c327916556ff36643",
+          "vm_address": 4309520384
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "4231d88990e6f7d1c9ed4bcb43ed55b6f292e581accda4dc2ea8f32749053357",
+          "vm_address": 4309534928
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 128,
+          "sha256": "b20cfd40994cd9c486ea355669af780fa22f36fa7e126e14c8145dec4d874021",
+          "vm_address": 4309519520
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 154976,
+          "sha256": "cc93b38233ab0dcf9acc01eaad9ea7a73148d19cda1acdd08a6c4b53ab5a60fa",
+          "vm_address": 4309364544
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 3904,
+          "sha256": "c5b532723b48808bfdfd2baff931b56f9ba344ed870afff4b92af7ef43bd5e84",
+          "vm_address": 4309360640
+        },
+        "__TEXT,__const": {
+          "bytes": 2827808,
+          "sha256": "e414997d0c0db31d1731ef075c45cf185c230e2e14dc5897f5d5952d70b23dd9",
+          "vm_address": 4306455040
+        },
+        "__TEXT,__cstring": {
+          "bytes": 453562,
+          "sha256": "2660042fd797ea1299e4b768987bdf03f9448f0ac02f9aef71cdfdb4e4bbf7a2",
+          "vm_address": 4305644928
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 348284,
+          "sha256": "ed6b26d9ffb16320c26e0c1f5617f9c99e41d30295b541658d07ac687755a944",
+          "vm_address": 4306098492
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 360,
+          "sha256": "b4676a86c17746eaf6ea835989fc914509caf1de0a01d6f1f225eb05d1c91f09",
+          "vm_address": 4305644560
+        },
+        "__TEXT,__literals": {
+          "bytes": 8256,
+          "sha256": "c8a896b1cbdd3ed080b79cbce829bcd9088bbfad361d307c115d927c855064d7",
+          "vm_address": 4306446784
+        },
+        "__TEXT,__stubs": {
+          "bytes": 2496,
+          "sha256": "daf37d2540872d9008ff99ea753744a8c51055e329e69cf26671c3171ec0c0eb",
+          "vm_address": 4305642064
+        },
+        "__TEXT,__text": {
+          "bytes": 10669536,
+          "sha256": "a288e512e903a5754b9d3eb68f2c83d12f5236554e0bf3904a68c377d083acbe",
+          "vm_address": 4294972528
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 74960,
+          "sha256": "408591c23c5b6e323e82369592ed4e6588c409fecc842feb5abc8bfea60e55c8",
+          "vm_address": 4309282848
+        }
+      },
+      "shipping_sha256": "34e0198cd712955c129aa37d2dfe74a4afe92db6b183bb8a833bf1c1c2978fb9",
+      "stage_sha256": {
+        "installed": "a22b8e33c0014b370ce18370beaacc50467cc8ffec7ddcde7bd92b65d4ff8be2",
+        "signed_staging": "34e0198cd712955c129aa37d2dfe74a4afe92db6b183bb8a833bf1c1c2978fb9"
+      },
+      "status": "passed",
+      "uuid": "4c4c44da55553144a156c93bac6948ba",
+      "zero_fill_layout": {
+        "__DATA,__bss": {
+          "bytes": 32480,
+          "type": 1,
+          "vm_address": 4309539536
+        },
+        "__DATA,__common": {
+          "bytes": 4448,
+          "type": 1,
+          "vm_address": 4309535088
+        },
+        "__DATA,__thread_bss": {
+          "bytes": 128,
+          "type": 18,
+          "vm_address": 4309534960
+        }
+      }
+    }
+  },
+  "qualified_receipt_sha256": "aea7fe08954fcbd68a61917f986c28558b60e4764f77335f8c5d0bc4a9740de0",
+  "reader_sha256": "66d5631b63040b672a52646d347a0d9e11654cc9ba6db0791874333475d80b3a",
+  "resigning": false,
+  "schema": 1,
+  "shipping_archives": {
+    "-cli.tar.gz": "37ad3f5fffd66bba9e02438c16432ab70ea781f4f98f9c623b26316cecf58097",
+    ".zip": "3a9084b47bd23c304bb8636f8cad0bf510ed26b510b0ee67e88831fbf00bc18e"
+  },
+  "source": "4188effebf1ec8213b81e823f90c0e1a02fa0706",
+  "status": "passed",
+  "tree": "a755c2a06def46c9785bf62bb8b207763540252a"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "release": "v31.1.2-en.13",
+  "architecture": "x86_64",
+  "source": "4188effebf1ec8213b81e823f90c0e1a02fa0706",
+  "source_tree": "a755c2a06def46c9785bf62bb8b207763540252a",
+  "host": "Linux x86_64",
+  "native_execution": false,
+  "macos_codesign_verification": false,
+  "ci": false,
+  "sdk_archive_sha256": "9600fa93644df674ee916b5e2c8a6ba8dacf631996a65dc922d003b98b5ea3b1",
+  "sign_algorithm": "ad hoc",
+  "signer": "rcodesign 0.29.0",
+  "signer_sha256": "dab9a7465f96aba3c81e793775510f745b91a46b6418e89f7317b5d8fc7bcea2",
+  "compiled_payload_verification_sha256": "c620ddaf621f7dccda20389b0d0a2593098c7de17a3e343d3609e508ac5352d0",
+  "static_verification_sha256": "a532520ac51050ca60353ecfc0b0505b7694a0c34587f7059af539ef2d2f21d4",
+  "compile_profile_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
+  "assets": {
+    "sugarchain-en-31.1.2-macos-x86_64.zip": {
+      "bytes": 18878749,
+      "sha256": "3a9084b47bd23c304bb8636f8cad0bf510ed26b510b0ee67e88831fbf00bc18e"
+    },
+    "sugarchain-en-31.1.2-macos-x86_64-cli.tar.gz": {
+      "bytes": 13784412,
+      "sha256": "37ad3f5fffd66bba9e02438c16432ab70ea781f4f98f9c623b26316cecf58097"
+    }
+  }
+}
