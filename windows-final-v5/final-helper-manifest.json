@@ -1,0 +1,40 @@
+{
+  "schema": 5,
+  "files": [
+    {
+      "name": "win_source_attestation.py",
+      "bytes": 3920,
+      "sha256": "1de7612b5baec8a952fdc8322d3e79b2e6594cb5dbb96739c4bde5e0b3bac9e0"
+    },
+    {
+      "name": "prepare-runtime-v5.py",
+      "bytes": 10543,
+      "sha256": "166212ef2b6a077d166664195cd53007ee301762f955a227d2a1c1f5a858d5dc"
+    },
+    {
+      "name": "run-windows-pairs-v5.py",
+      "bytes": 25304,
+      "sha256": "3c6584d9ddaee7cd77e1bbfe973ff76981b17e54efeda0092fc32a6f380e4025"
+    },
+    {
+      "name": "summarize-windows-v3.py",
+      "bytes": 8627,
+      "sha256": "652cdbcfa34fea14163059c3ff4b82b3555f560bab50fec8b80f0e2fe454c271"
+    },
+    {
+      "name": "TOTAL_TIME_GATE_CLARIFICATION.json",
+      "bytes": 1248,
+      "sha256": "30c36206c4eec74203f7813c3ecfbb5102958b52edf35e0993ad333d9073d642"
+    },
+    {
+      "name": "run-focused-v3.py",
+      "bytes": 6129,
+      "sha256": "ffbd8023ac7b3d5f56c642b26f5056e0ee6bc2747e5226da05e181d134f6f633"
+    }
+  ],
+  "measurement_started": false,
+  "case_schedule_unchanged": true,
+  "candidate_source": "d02fb439371bcbafd957e8bc4426dc1bfc24fae4",
+  "all_gate_logic_retained": true,
+  "mandatory_empty_notification_semantics_and_non_skipped_units": true
+}
