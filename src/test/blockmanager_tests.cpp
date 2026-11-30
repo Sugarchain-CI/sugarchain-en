@@ -44,6 +44,7 @@ using node::MAX_BLOCKFILE_SIZE;
 #if defined(__APPLE__) && defined(__x86_64__)
 namespace node {
 struct BlockManagerTestAccess {
+    static constexpr size_t PendingLimit() { return BlockManager::WriteFileCache::MAX_PENDING_BYTES; }
     static size_t Pending(BlockManager& manager, bool undo = false)
     {
         LOCK(manager.cs_LastBlockFile);
@@ -1181,7 +1182,7 @@ BOOST_FIXTURE_TEST_CASE(buffered_write_exception_is_sticky, LargeFileBufferedBlo
     node::BlockManagerTestAccess::MakeReadOnly(blockman, blockman.GetBlockPosFilename(first));
     CMutableTransaction tx;
     tx.vin.resize(1);
-    tx.vin[0].scriptSig.resize(128 * 1024);
+    tx.vin[0].scriptSig.resize(node::BlockManagerTestAccess::PendingLimit() + 64 * 1024);
     block.vtx.push_back(MakeTransactionRef(tx));
     // A large explicit serialization flush fails before Keep(), without rotating.
     BOOST_CHECK_THROW(blockman.WriteBlock(block, 2), std::ios_base::failure);
@@ -1195,7 +1196,7 @@ BOOST_FIXTURE_TEST_CASE(buffered_large_record_is_readable, LargeFileBufferedBloc
     CBlock block;
     CMutableTransaction tx;
     tx.vin.resize(1);
-    tx.vin[0].scriptSig.resize(96 * 1024);
+    tx.vin[0].scriptSig.resize(node::BlockManagerTestAccess::PendingLimit() + 32 * 1024);
     block.vtx.push_back(MakeTransactionRef(tx));
     const auto pos{blockman.WriteBlock(block, 1)};
     BOOST_REQUIRE(!pos.IsNull());
