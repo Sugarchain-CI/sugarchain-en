@@ -5934,6 +5934,9 @@ bool PeerManagerImpl::SendMessages(CNode& node)
     MaybeSendSendHeaders(node, peer);
 
     const bool can_align_initial_headers{CanAlignInitialHeadersSync(node, peer)};
+#if defined(__APPLE__) && defined(__x86_64__)
+    std::vector<CInv> vGetData;
+#endif
     {
         LOCK(cs_main);
 
@@ -6351,7 +6354,9 @@ bool PeerManagerImpl::SendMessages(CNode& node)
         //
         // Message: getdata (blocks)
         //
+#if !defined(__APPLE__) || !defined(__x86_64__)
         std::vector<CInv> vGetData;
+#endif
         const int inflight_limit{m_chainman.IsInitialBlockDownload() ? state.m_ibd_delivery.Limit(MAX_BLOCKS_IN_TRANSIT_PER_PEER, std::clamp(m_opts.ibd_block_request_limit, MAX_BLOCKS_IN_TRANSIT_PER_PEER, MAX_IBD_BLOCK_REQUEST_LIMIT)) : MAX_BLOCKS_IN_TRANSIT_PER_PEER};
         if (CanServeBlocks(peer) && ((sync_blocks_and_headers_from_peer && !IsLimitedPeer(peer)) || !m_chainman.IsInitialBlockDownload()) && state.vBlocksInFlight.size() < size_t(inflight_limit)) {
             std::vector<const CBlockIndex*> vToDownload;
@@ -6403,9 +6408,19 @@ bool PeerManagerImpl::SendMessages(CNode& node)
             }
         }
 
+#if !defined(__APPLE__) || !defined(__x86_64__)
         if (!vGetData.empty())
             MakeAndPushMessage(node, NetMsgType::GETDATA, vGetData);
+#endif
     } // release cs_main
+#if defined(__APPLE__) && defined(__x86_64__)
+    // Inventory values own their hashes. Keep serialization and optimistic
+    // socket writes from delaying chain work after requests are reserved.
+    if (!vGetData.empty()) {
+        AssertLockNotHeld(cs_main);
+        MakeAndPushMessage(node, NetMsgType::GETDATA, vGetData);
+    }
+#endif
     MaybeSendFeefilter(node, peer, current_time);
     return true;
 }
