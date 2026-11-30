@@ -353,6 +353,60 @@ BOOST_AUTO_TEST_CASE(message_batches_bound_work_and_respect_termination)
 }
 
 
+#if defined(__APPLE__) && defined(__x86_64__)
+BOOST_AUTO_TEST_CASE(message_handler_pending_wakes_are_latched)
+{
+    ConnmanTestMsg connman{0, 0, *m_node.addrman, *m_node.netgroupman, Params()};
+    BOOST_CHECK(!connman.MessageHandlerWakePending());
+    connman.WakeMessageHandler();
+    connman.WakeMessageHandler();
+    BOOST_CHECK(connman.MessageHandlerWakePending());
+    connman.ResetMessageHandlerWake();
+    BOOST_CHECK(!connman.MessageHandlerWakePending());
+    connman.WakeMessageHandler();
+    BOOST_CHECK(connman.MessageHandlerWakePending());
+}
+
+BOOST_AUTO_TEST_CASE(message_handler_signal_wakes_and_interrupts)
+{
+    enum class Mode { WAKE, INTERRUPT, BOTH };
+    for (const auto mode : {Mode::WAKE, Mode::INTERRUPT, Mode::BOTH}) {
+        auto interrupt{std::make_shared<CThreadInterrupt>()};
+        ConnmanTestMsg connman{0, 0, *m_node.addrman, *m_node.netgroupman, Params(), /*network_active=*/true, interrupt};
+        std::promise<void> waiting;
+        auto entered_wait{waiting.get_future()};
+        std::promise<bool> finished;
+        auto result{finished.get_future()};
+        std::thread waiter{[&] {
+            finished.set_value(connman.WaitForMessageHandlerSignal(5s, [&] { waiting.set_value(); }));
+        }};
+        // Published under mutexMsgProc, immediately before the atomic wait.
+        const bool entered{entered_wait.wait_for(2s) == std::future_status::ready};
+        std::thread publisher{[&] {
+            if (mode == Mode::INTERRUPT) connman.Interrupt();
+            else connman.WakeMessageHandler();
+        }};
+        std::thread concurrent;
+        if (mode != Mode::INTERRUPT) {
+            concurrent = std::thread{[&] {
+                if (mode == Mode::BOTH) connman.Interrupt();
+                else connman.WakeMessageHandler();
+            }};
+        }
+        publisher.join();
+        if (concurrent.joinable()) concurrent.join();
+        const bool completed{result.wait_for(2s) == std::future_status::ready};
+        if (!completed) connman.Interrupt();
+        waiter.join();
+        BOOST_CHECK(entered);
+        BOOST_CHECK(completed);
+        BOOST_CHECK(result.get());
+        if (mode != Mode::WAKE) BOOST_CHECK(interrupt->interrupted());
+        BOOST_CHECK_EQUAL(connman.MessageHandlerWakePending(), mode != Mode::INTERRUPT);
+    }
+}
+#endif
+
 #if defined(__APPLE__) && (defined(__x86_64__) || defined(__aarch64__))
 BOOST_AUTO_TEST_CASE(accepted_peer_wakes_message_handler)
 {

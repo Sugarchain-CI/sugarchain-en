@@ -2289,11 +2289,22 @@ bool CConnman::WaitForSocketHandler(std::chrono::milliseconds timeout)
 
 void CConnman::WakeMessageHandler()
 {
+#if defined(__APPLE__) && defined(__x86_64__)
+    bool notify;
+#endif
     {
         LOCK(mutexMsgProc);
+#if defined(__APPLE__) && defined(__x86_64__)
+        // A pending wake already makes the consumer run another sweep.
+        notify = !fMsgProcWake;
+#endif
         fMsgProcWake = true;
     }
+#if defined(__APPLE__) && defined(__x86_64__)
+    if (notify) condMsgProc.notify_one();
+#else
     condMsgProc.notify_one();
+#endif
 }
 
 void CConnman::ThreadDNSAddressSeed()
@@ -3463,6 +3474,12 @@ CConnman::CConnman(uint64_t nSeed0In,
     , m_interrupt_net{interrupt_net}
     , m_params(params)
 {
+#if defined(__APPLE__) && defined(__x86_64__)
+    {
+        LOCK(mutexMsgProc);
+        fMsgProcWake = false;
+    }
+#endif
     SetTryNewOutboundPeer(false);
 
     Options connOptions;

@@ -43,6 +43,22 @@ struct ConnmanTestMsg : public CConnman {
     bool WaitForSocketHandlerPublic(std::chrono::milliseconds timeout) { return WaitForSocketHandler(timeout); }
 #endif
 
+#if defined(__APPLE__) && defined(__x86_64__)
+    template <typename OnWait>
+    bool WaitForMessageHandlerSignal(std::chrono::milliseconds timeout, OnWait on_wait)
+    {
+        WAIT_LOCK(mutexMsgProc, lock);
+        on_wait();
+        const auto deadline{std::chrono::steady_clock::now() + timeout};
+        while (true) {
+            // Observe a signal on the production condition variable. Its
+            // periodic message-handler timeout must not hide a missed wake.
+            if (condMsgProc.wait_until(lock, deadline) == std::cv_status::timeout) return false;
+            if (fMsgProcWake || flagInterruptMsgProc) return true;
+        }
+    }
+#endif
+
     void SetMsgProc(NetEventsInterface* msgproc)
     {
         m_msgproc = msgproc;
