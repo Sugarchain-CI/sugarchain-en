@@ -56,6 +56,13 @@ BOOST_AUTO_TEST_CASE(sendmessages_getdata_reservations_and_socket_lock_scope)
     auto& connman{static_cast<ConnmanTestMsg&>(*m_node.connman)};
     auto& peerman{*m_node.peerman};
 
+    // Match the fixture options, with a usable send limit for the socket mock.
+    // An empty transport still accounts for its serialized-message object.
+    CConnman::Options options;
+    options.m_msgproc = &peerman;
+    options.nSendBufferMaxSize = DEFAULT_MAXSENDBUFFER * 1000;
+    connman.Init(options);
+
     struct RecordingSock final : ZeroSock {
         mutable std::atomic<bool> record_getdata{false};
         mutable std::vector<bool> cs_main_available;
@@ -101,6 +108,7 @@ BOOST_AUTO_TEST_CASE(sendmessages_getdata_reservations_and_socket_lock_scope)
     connman.Handshake(peer, /*successfully_connected=*/true, ServiceFlags(NODE_NETWORK | NODE_WITNESS),
                       NODE_NETWORK, PROTOCOL_VERSION, /*relay_txs=*/false);
     BOOST_REQUIRE(peer.fSuccessfullyConnected);
+    BOOST_REQUIRE(!peer.fPauseSend);
     BOOST_REQUIRE(m_node.chainman->IsInitialBlockDownload());
 
     const auto blocks{CreateBlockChain(2, m_node.chainman->GetParams())};
@@ -118,6 +126,7 @@ BOOST_AUTO_TEST_CASE(sendmessages_getdata_reservations_and_socket_lock_scope)
     m_node.validation_signals->SyncWithValidationInterfaceQueue();
     CNodeStateStats before;
     BOOST_REQUIRE(peerman.GetNodeStateStats(peer.GetId(), before));
+    BOOST_REQUIRE_EQUAL(before.nSyncHeight, 2);
     BOOST_REQUIRE(before.vHeightInFlight.empty());
     connman.FlushSendBuffer(peer);
 
