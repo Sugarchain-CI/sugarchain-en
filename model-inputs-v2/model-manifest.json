@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "files": [
+    {
+      "name": "PHYSICAL_INTERVAL_CLARIFICATION_V2.json",
+      "bytes": 3518,
+      "sha256": "efc2a5ed543c25c365fcfbffcccb6416359fd8558193cc608d9dcdc5f17223e2"
+    },
+    {
+      "name": "PREDECLARED_POLICY.json",
+      "bytes": 3111,
+      "sha256": "37cda038ba83c6b0ca7492818dcc31a02b05763a9edd6d3f62b8b893d3d34907"
+    },
+    {
+      "name": "compute_index.py",
+      "bytes": 9961,
+      "sha256": "d5bc495624c3661f6945f0417f0867f7030b539793f3fad82816ee68a9ffb90d"
+    },
+    {
+      "name": "reference-input-slim.json",
+      "bytes": 17808,
+      "sha256": "09b0d782bc3132f60a0eab2236c8d88818d3783e6a881a3635ae8f11abf741ac"
+    }
+  ],
+  "reference_values_unchanged": true,
+  "mainnet_forecast": null
+}

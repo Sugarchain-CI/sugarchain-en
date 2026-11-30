@@ -1,0 +1,63 @@
+{
+  "protocol": "r14-cpu-component-index-v1",
+  "freeze_utc": "2026-11-30T08:03:58.806823+00:00",
+  "status": "Predeclared before any full calibration or target synchronization result",
+  "anchor_hours": 17,
+  "target_index_hours": 20,
+  "reference_trials": 4,
+  "target_trials": 4,
+  "reference_interface": "Nana CLI; current En.12 or code-equivalent non-Intel91 build; isolated100kRegtest",
+  "calibrator": {
+    "protocol": "r14-hwcal-v1",
+    "source_sha256": "59fe3c1b439391c912b42685632457d3222e4f34a5ea905cbd47f8b7d1585d00",
+    "compiler_core_version": "19.1.7",
+    "flags": [
+      "-std=c++17",
+      "-O2",
+      "-fno-lto",
+      "-fno-stack-protector",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-pthread"
+    ],
+    "streams": 2,
+    "iterations_per_stream": 33554432,
+    "repetitions": 5,
+    "invocations": [
+      "pre",
+      "post"
+    ],
+    "serial_primary_kernels": [
+      "scalar",
+      "cache64k"
+    ],
+    "kernel_weights": [
+      0.5,
+      0.5
+    ],
+    "parallel2_role": "Diagnostic only; never used as a core-count correction",
+    "sampling": "All10serial samples per host/kernel retained; no favorable selection"
+  },
+  "quality_gates": {
+    "kernel_factor_agreement_ratio_max": 1.2,
+    "pre_post_median_drift_ratio_max": 1.2,
+    "same_clang_core_and_ISA_required": true,
+    "actual_owned_message_handler_user_cpu_interval_required": true,
+    "whole_process_or_core_count_fallback_forbidden": true
+  },
+  "calibration_factor": "F=sqrt((median(Nana_scalar)/median(Target_scalar))*(median(Nana_cache)/median(Target_cache)))",
+  "factor_band": "F_low=sqrt(minN_scalar/maxT_scalar * minN_cache/maxT_cache); F_high=sqrt(maxN_scalar/minT_scalar * maxN_cache/minT_cache). All pre/post serial samples included.",
+  "CPU_model": "AdjustedPost=PostRPC+owned_b_msghand_USER_CPU*(F-1). Kernel/system time, I/O and waits are not multiplied. This is a declared component index, not a counterfactual-runtime proof.",
+  "CPU_identity": "Same ownedPID/processbirth + stable uniqueTID/birth; matched-firstRPC-thread or proven birth-after-firstRPC. Counter quantization and phase/probe offsets included. Unknown identity/start means unqualified, never guessed.",
+  "index_formula": "IndexHours=TargetStartup/3600+(17-ReferenceStartupMedian/3600)*AdjustedTargetPostRPC/ReferencePostRPCMedian",
+  "uncertainty": "Enumerate all F and USER-CPU interval corners. Reference observed PostRPC min/max and startup min/max bound the denominator and anchor coefficient. This is an observed sensitivity band, not a statistical confidence interval.",
+  "acceptance": {
+    "median_four_upper_index_below": 20,
+    "minimum_individual_upper_below20": 3,
+    "display_all_four_and_worst_upper": true,
+    "new_source_feature_raw_faster_pairs_min": 3,
+    "other_profile_raw_median_regression_max_percent": 5,
+    "all_correctness_and_focused_unit_gates_required": true
+  },
+  "interpretation": "Model-based Regtest reference index only. Not actual Mainnet hours or a universal hardware-normalized performance claim. No CPU-name factors, no core-count division, no fitting to the20h goal."
+}
