@@ -1,15 +1,15 @@
-name: Unscored Intel L GUI CPU diagnostic v22
+name: Unscored Intel L GUI CPU diagnostic v23
 on:
   push:
     branches:
-      - 'intel-reference/en13-r14-L-GUI-CPU-diagnostic-v22'
+      - 'intel-reference/en13-r14-L-GUI-CPU-diagnostic-v23'
 permissions:
   contents: read
 concurrency:
-  group: intel-L-CPU-diagnostic-v22-${{ github.ref }}
+  group: intel-L-CPU-diagnostic-v23-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  intel-L-filesystem-diagnostic:
+  intel-L-CPU-diagnostic-v23:
     if: github.repository == 'Sugarchain-CI/sugarchain-en'
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -24,8 +24,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Run one unscored owned receiver filesystem diagnostic with normal correctness checks
-        run: bash .github/intel-L-CPU-diagnostic-v22/run-diagnostic.sh
+      - name: Run one unscored owned receiver CPU diagnostic with normal correctness checks
+        run: bash .github/intel-L-CPU-diagnostic-v23/run-diagnostic.sh
       - name: Publish only the bounded CMS ciphertext and safe transport pins
         if: always()
-        run: python3 -B .github/intel-L-CPU-diagnostic-v22/diagnostic-run.py emit "${RUNNER_TEMP}/intel-L-CPU-diagnostic-v22-r2"
+        run: python3 -B .github/intel-L-CPU-diagnostic-v23/diagnostic-run.py emit "${RUNNER_TEMP}/intel-L-CPU-diagnostic-v23"
