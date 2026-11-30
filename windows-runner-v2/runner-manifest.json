@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "files": [
+    {
+      "name": "run-windows-pairs-v2.py",
+      "bytes": 24066,
+      "sha256": "f979747265f736c6ccf50f4aba7df61805026d0fac0006b2d73954f382885c4e"
+    },
+    {
+      "name": "prepare-runtime.py",
+      "bytes": 9199,
+      "sha256": "178c5264f1dd6e42233b8fe297269e3729ab232cf2230218960d6d136196b82d"
+    },
+    {
+      "name": "run-focused-v2.py",
+      "bytes": 3990,
+      "sha256": "818953832e5e6d1ea28151ee7494ad95049d1c61836484e53107ce94099b7ebd"
+    },
+    {
+      "name": "cpu-calibrator-ucrt.exe.build.json",
+      "bytes": 1487,
+      "sha256": "19ee037c9122459193e23a85a855fc1a70b4faa7e08920cb366d0590e81bf1bb"
+    }
+  ],
+  "native_execution_pending": true,
+  "fixed_cases": 32
+}
