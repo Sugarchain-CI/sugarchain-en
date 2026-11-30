@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-readonly here work="${RUNNER_TEMP:?}/intel-controlled-K-v17"
+readonly here work="${RUNNER_TEMP:?}/intel-controlled-L-v18"
 export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer
 export MACOSX_DEPLOYMENT_TARGET=14.0 LC_ALL=en_US.UTF-8 TZ=UTC GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0
 test "$(uname -s)" = Darwin
@@ -44,7 +44,7 @@ stage packet-download curl --fail --location --connect-timeout 30 --max-time 600
 stage packet-extract python3 "$here/packet-helper.py" extract "$work"
 stage shipping-verified python3 "$here/packet-helper.py" prepare "$work"
 stage discovery python3 "$here/reference-metadata.py" discover "$work" "$work/test_bitcoin"
-stage tests-validationinterface "$work/test_bitcoin" --run_test=validationinterface_tests --report_level=short --log_level=test_suite
+stage tests-validationinterface "$work/test_bitcoin" --run_test=validationinterface_tests:blockmanager_tests --report_level=short --log_level=test_suite
 stage tests-scheduler "$work/test_bitcoin" --run_test=scheduler_tests --report_level=short --log_level=test_suite
 stage tests-yield "$work/test_bitcoin" --run_test=scheduler_tests/serial_callbacks_yield_to_ready_scheduler_tasks --report_level=short --log_level=test_suite
 stage tests-blocked-wake "$work/test_bitcoin" --run_test=scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked --report_level=short --log_level=test_suite

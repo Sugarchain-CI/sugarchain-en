@@ -11,10 +11,10 @@ import subprocess
 import sys
 from native_inputs import command, digest, qt_inventory, require, tree_identity, write
 
-SOURCE = 'cb5e255389cabfb03b867e62761719daf37eee5a'
-TREE = 'd647d274c5be7648ca0a43fff895eec6ac30f880'
+SOURCE = '979a1e40c9318ce0066c25b06e573829137fd316'
+TREE = '1fc0e63e8b4c247eaca3c30035f53a1a11f4e319'
 UNITS = {
-    "tests-validationinterface": "validationinterface_tests",
+    "tests-validationinterface": "validationinterface_tests:blockmanager_tests",
     "tests-scheduler": "scheduler_tests",
     "tests-yield": "scheduler_tests/serial_callbacks_yield_to_ready_scheduler_tasks",
     "tests-blocked-wake": "scheduler_tests/scheduler_wakes_other_worker_while_callback_blocked",
@@ -22,7 +22,7 @@ UNITS = {
     "tests-message-wakes": 'net_tests/message_handler_pending_wakes_are_latched:net_tests/message_handler_signal_wakes_and_interrupts:net_tests/message_batches_bound_work_and_respect_termination:net_tests/accepted_peer_wakes_message_handler',
     "tests-getdata-lock-scope": "net_tests/sendmessages_getdata_reservations_and_socket_lock_scope",
 }
-NEW_UNIT_CASES = {'scheduler_idle_spin_dispatches_enqueued_work': 'tests-scheduler', 'scheduler_idle_spin_wait_registration_handoff': 'tests-scheduler', 'scheduler_idle_spin_future_head_and_mock_forward': 'tests-scheduler', 'scheduler_idle_spin_future_deadline_not_early': 'tests-scheduler', 'scheduler_idle_spin_stop_and_drain': 'tests-scheduler', 'scheduler_idle_spin_budget_expires_to_wait': 'tests-scheduler', 'scheduler_idle_spin_exception_accounting': 'tests-scheduler', 'scheduler_idle_spin_preserves_other_worker_wakeup': 'tests-scheduler', 'message_handler_pending_wakes_are_latched': 'tests-message-wakes', 'message_handler_signal_wakes_and_interrupts': 'tests-message-wakes', 'message_batches_bound_work_and_respect_termination': 'tests-message-wakes', 'accepted_peer_wakes_message_handler': 'tests-message-wakes'}
+NEW_UNIT_CASES = {'scheduler_idle_spin_dispatches_enqueued_work': 'tests-scheduler', 'scheduler_idle_spin_wait_registration_handoff': 'tests-scheduler', 'scheduler_idle_spin_future_head_and_mock_forward': 'tests-scheduler', 'scheduler_idle_spin_future_deadline_not_early': 'tests-scheduler', 'scheduler_idle_spin_stop_and_drain': 'tests-scheduler', 'scheduler_idle_spin_budget_expires_to_wait': 'tests-scheduler', 'scheduler_idle_spin_exception_accounting': 'tests-scheduler', 'scheduler_idle_spin_preserves_other_worker_wakeup': 'tests-scheduler', 'message_handler_pending_wakes_are_latched': 'tests-message-wakes', 'message_handler_signal_wakes_and_interrupts': 'tests-message-wakes', 'message_batches_bound_work_and_respect_termination': 'tests-message-wakes', 'accepted_peer_wakes_message_handler': 'tests-message-wakes', 'buffered_write_exception_is_sticky': 'tests-validationinterface', 'buffered_large_record_is_readable': 'tests-validationinterface'}
 NEW_UNIT_CASES["sendmessages_getdata_reservations_and_socket_lock_scope"] = "tests-getdata-lock-scope"
 
 
