@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "files": [
+    {
+      "name": "summarize-windows-v2.py",
+      "sha256": "6b5e8e071e8dccd741d55d9f4d1c4b284c40a348b2c4bf6124272f6efee84937",
+      "bytes": 8134
+    },
+    {
+      "name": "TOTAL_TIME_GATE_CLARIFICATION.json",
+      "sha256": "30c36206c4eec74203f7813c3ecfbb5102958b52edf35e0993ad333d9073d642",
+      "bytes": 1248
+    }
+  ],
+  "measurement_started": false,
+  "serializer_exit_zero_is_not_acceptance": true
+}

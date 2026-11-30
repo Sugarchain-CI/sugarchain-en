@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "protocol": "r14-windows-total-time-software-gate",
+  "status": "Predeclared before any Windows target product timing",
+  "clarification_only": true,
+  "original_policy_and_fixed32_plan_modified": false,
+  "primary_raw_software_metric": "process launch to IBD-clear; includes startup, PRESYNC and full block synchronization completion",
+  "paired_total_faster_requirement": "At least3 of4 candidate TOTAL times lower than paired baseline, plus positive candidate TOTAL median improvement per intended CRT/interface profile",
+  "diagnostic_metric": "PostRPC paired wins and median ratio reported separately; never substituted if TOTAL gate fails",
+  "other_profile_total_median_regression_ceiling_percent": 5,
+  "model_20hour_gate": "Existing physical CPU-component formula, uncertainty, counts and thresholds unchanged",
+  "fixed_schedule": "UCRT CLI, UCRT GUI, MSVCRT CLI, MSVCRT GUI; each4pairs in AB,BA,BA,AB order; commonA sender perCRT",
+  "required_display": "All4 startup, PostRPC and TOTAL values per profile/arm; raw TOTAL and PostRPC paired wins, shared hardware calibration factor/band, model point/upper/gates",
+  "root_approval_source": "Parent explicit pre-data instruction; no target product measurements exist"
+}
