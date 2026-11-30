@@ -1,0 +1,28 @@
+{
+  "baseline_source": "12ed17dbb76b3d260aa24a1323ad43c91628eeb6",
+  "candidate_source": "b09dbd35135471764f441315b9517af88273ac34",
+  "candidate_tree": "ab02e1c3c3bee6cd0785885de38b0cab2e0ab194",
+  "compiler_core_version": "19.1.7",
+  "evidence": "Completed actual G producer profile/compiler/linker receipts compared to retained En12 pins",
+  "files": {
+    "clang-version.txt": {
+      "a_sha256": "d55fcb3e9abb393ac95ffffa5fe52c13c79abead018abb911a0f46a324b0f91d",
+      "b_sha256": "d55fcb3e9abb393ac95ffffa5fe52c13c79abead018abb911a0f46a324b0f91d",
+      "byte_identical": true
+    },
+    "linker-version.txt": {
+      "a_sha256": "f102713ef5dd314c001d2eb9a634230e1feb8f742cf1bef422cc35f93d3dd22b",
+      "b_sha256": "f102713ef5dd314c001d2eb9a634230e1feb8f742cf1bef422cc35f93d3dd22b",
+      "byte_identical": true
+    },
+    "profile.json": {
+      "a_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
+      "b_sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279",
+      "byte_identical": true
+    }
+  },
+  "minimum_macos": "14.0",
+  "scope": "Actual retained producer receipts; no compiler execution or native timing",
+  "sdk_archive_sha256": "9600fa93644df674ee916b5e2c8a6ba8dacf631996a65dc922d003b98b5ea3b1",
+  "status": "matched-build-profiles"
+}
