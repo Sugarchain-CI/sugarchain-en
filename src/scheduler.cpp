@@ -176,7 +176,7 @@ void SerialTaskRunner::MaybeScheduleProcessQueue()
         LOCK(m_callbacks_mutex);
         if (m_are_callbacks_running) return;
         if (m_callbacks_pending.empty()) return;
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
         if (m_process_queue_scheduled) return;
         m_process_queue_scheduled = true;
 #endif
@@ -184,11 +184,11 @@ void SerialTaskRunner::MaybeScheduleProcessQueue()
 #if defined(__APPLE__) && defined(__x86_64__)
     ScheduleProcessQueue();
 #else
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     try {
 #endif
         m_scheduler.schedule([this] { this->ProcessQueue(); }, std::chrono::steady_clock::now());
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
     } catch (...) {
         LOCK(m_callbacks_mutex);
         m_process_queue_scheduled = false;
@@ -229,7 +229,7 @@ void SerialTaskRunner::ProcessQueue()
     std::function<void()> callback;
     {
         LOCK(m_callbacks_mutex);
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
         m_process_queue_scheduled = false;
 #endif
         if (m_are_callbacks_running) return;
