@@ -182,6 +182,7 @@ BOOST_AUTO_TEST_CASE(sendmessages_getdata_reservations_and_socket_lock_scope)
     for (size_t i{0}; i < blocks.size(); ++i) {
         BOOST_REQUIRE(connman.ReceiveMsgFrom(peer, NetMsg::Make(NetMsgType::BLOCK, TX_WITH_WITNESS(*blocks[i]))));
         (void)connman.ProcessMessagesOnce(peer);
+        inflight = CNodeStateStats{};
         BOOST_REQUIRE(peerman.GetNodeStateStats(peer.GetId(), inflight));
         const std::vector<int> remaining{heights.begin() + i + 1, heights.end()};
         BOOST_CHECK(inflight.vHeightInFlight == remaining);
