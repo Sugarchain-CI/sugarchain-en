@@ -10,9 +10,19 @@
 #include <algorithm>
 #include <cassert>
 #include <functional>
+#if defined(__APPLE__) && defined(__x86_64__)
+#include <immintrin.h>
+#endif
 #include <utility>
 
+#if defined(__APPLE__) && defined(__x86_64__)
+CScheduler::CScheduler(std::chrono::microseconds idle_spin_budget) : m_idle_spin_budget{idle_spin_budget}
+{
+    assert(idle_spin_budget >= std::chrono::microseconds{0});
+}
+#else
 CScheduler::CScheduler() = default;
+#endif
 
 CScheduler::~CScheduler()
 {
@@ -27,6 +37,9 @@ void CScheduler::serviceQueue()
     ++nThreadsServicingQueue;
 #if defined(__APPLE__) && defined(__x86_64__)
     bool waiting{false};
+    bool spinning{false};
+    bool spin_armed{false};
+    std::chrono::steady_clock::time_point spin_deadline;
 #endif
 
     // newTaskMutex is locked throughout this loop EXCEPT
@@ -34,6 +47,34 @@ void CScheduler::serviceQueue()
     // is called.
     while (!shouldStop()) {
         try {
+#if defined(__APPLE__) && defined(__x86_64__)
+            if (spin_armed) {
+                const auto now{std::chrono::steady_clock::now()};
+                if (taskQueue.empty() || taskQueue.begin()->first > now) {
+                    // Consume this opportunity once. A revision change or budget
+                    // expiry cannot rearm it without another completed callback.
+                    spin_armed = false;
+                    const auto deadline{taskQueue.empty() ? spin_deadline : std::min(spin_deadline, taskQueue.begin()->first)};
+                    if (now < deadline) {
+                        const auto revision{m_queue_revision.load(std::memory_order_acquire)};
+                        ++m_spinning_threads;
+                        spinning = true;
+                        {
+                            // Producers never wait on a spinner. The queue and
+                            // stop predicates are rechecked under this mutex
+                            // below before entering either blocking wait.
+                            REVERSE_LOCK(lock, newTaskMutex);
+                            while (m_queue_revision.load(std::memory_order_acquire) == revision &&
+                                   std::chrono::steady_clock::now() < deadline) {
+                                _mm_pause();
+                            }
+                        }
+                        --m_spinning_threads;
+                        spinning = false;
+                    }
+                }
+            }
+#endif
             while (!shouldStop() && taskQueue.empty()) {
                 // Wait until there is something to do.
 #if defined(__APPLE__) && defined(__x86_64__)
@@ -85,9 +126,16 @@ void CScheduler::serviceQueue()
                 REVERSE_LOCK(lock, newTaskMutex);
                 f();
             }
+#if defined(__APPLE__) && defined(__x86_64__)
+            if (m_idle_spin_budget > std::chrono::microseconds{0}) {
+                spin_deadline = std::chrono::steady_clock::now() + m_idle_spin_budget;
+                spin_armed = true;
+            }
+#endif
         } catch (...) {
 #if defined(__APPLE__) && defined(__x86_64__)
             if (waiting) --m_waiting_threads;
+            if (spinning) --m_spinning_threads;
 #endif
             --nThreadsServicingQueue;
             throw;
@@ -106,8 +154,10 @@ void CScheduler::schedule(CScheduler::Function f, std::chrono::steady_clock::tim
         LOCK(newTaskMutex);
         taskQueue.insert(std::make_pair(t, f));
 #if defined(__APPLE__) && defined(__x86_64__)
+        m_queue_revision.store(m_queue_revision.load(std::memory_order_relaxed) + 1, std::memory_order_release);
         // A running worker will inspect this queue before waiting. Notify only
         // workers that are already waiting, using the same lock as the queue.
+        // A spinner must not suppress a different worker's notification.
         wake = m_waiting_threads != 0;
 #endif
     }
@@ -134,6 +184,9 @@ void CScheduler::MockForward(std::chrono::seconds delta_seconds)
 
         // point taskQueue to temp_queue
         taskQueue = std::move(temp_queue);
+#if defined(__APPLE__) && defined(__x86_64__)
+        m_queue_revision.store(m_queue_revision.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+#endif
     }
 
     // notify that the taskQueue needs to be processed

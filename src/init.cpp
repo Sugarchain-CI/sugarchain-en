@@ -1477,7 +1477,11 @@ bool AppInitMain(NodeContext& node, interfaces::BlockAndHeaderTipInfo* tip_info)
     }
 
     assert(!node.scheduler);
+#if defined(__APPLE__) && defined(__x86_64__)
+    node.scheduler = std::make_unique<CScheduler>(std::chrono::microseconds{100});
+#else
     node.scheduler = std::make_unique<CScheduler>();
+#endif
     auto& scheduler = *node.scheduler;
 
     // Start the lightweight task scheduler thread

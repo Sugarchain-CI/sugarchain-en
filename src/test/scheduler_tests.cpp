@@ -12,6 +12,9 @@
 #include <array>
 #include <memory>
 #endif
+#if defined(__APPLE__) && defined(__x86_64__)
+#include <atomic>
+#endif
 #include <functional>
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
 #include <future>
@@ -36,10 +39,222 @@ struct SchedulerWaiterTestAccess {
     {
         return WITH_LOCK(scheduler.newTaskMutex, return scheduler.m_waiting_threads);
     }
+    static bool WaitForSpinner(CScheduler& scheduler)
+    {
+        const auto deadline{std::chrono::steady_clock::now() + 5s};
+        do {
+            if (WITH_LOCK(scheduler.newTaskMutex, return scheduler.m_spinning_threads != 0)) return true;
+            std::this_thread::yield();
+        } while (std::chrono::steady_clock::now() < deadline);
+        return false;
+    }
+    static size_t SpinningThreads(CScheduler& scheduler)
+    {
+        return WITH_LOCK(scheduler.newTaskMutex, return scheduler.m_spinning_threads);
+    }
+    static void InterruptSpinnerWithTaskLock(CScheduler& scheduler, std::function<void()> func)
+    {
+        LOCK(scheduler.newTaskMutex);
+        // Force the spinner to contend for the predicate lock with a real
+        // producer. Either lock acquisition order must preserve its wakeup.
+        scheduler.m_queue_revision.store(scheduler.m_queue_revision.load(std::memory_order_relaxed) + 1,
+                                         std::memory_order_release);
+        func();
+    }
 };
 #endif
 
 BOOST_AUTO_TEST_SUITE(scheduler_tests)
+
+#if defined(__APPLE__) && defined(__x86_64__)
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_dispatches_enqueued_work)
+{
+    CScheduler scheduler{1h};
+    int calls{0};
+    std::promise<void> finished;
+    auto result{finished.get_future()};
+    scheduler.scheduleFromNow([&] { ++calls; }, 0ms);
+    std::thread worker{[&] { scheduler.serviceQueue(); }};
+    const bool spinning{SchedulerWaiterTestAccess::WaitForSpinner(scheduler)};
+    const size_t sleepers{SchedulerWaiterTestAccess::WaitingThreads(scheduler)};
+    scheduler.scheduleFromNow([&] { ++calls; finished.set_value(); }, 0ms);
+    const auto status{result.wait_for(5s)};
+    scheduler.stop();
+    worker.join();
+    BOOST_CHECK(spinning);
+    BOOST_CHECK_EQUAL(sleepers, 0U);
+    BOOST_CHECK(status == std::future_status::ready);
+    BOOST_CHECK_EQUAL(calls, 2);
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::SpinningThreads(scheduler), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_wait_registration_handoff)
+{
+    CScheduler scheduler{1h};
+    std::promise<void> finished, producer_started;
+    auto result{finished.get_future()};
+    auto started{producer_started.get_future()};
+    scheduler.scheduleFromNow([] {}, 0ms);
+    std::thread worker{[&] { scheduler.serviceQueue(); }};
+    const bool spinning{SchedulerWaiterTestAccess::WaitForSpinner(scheduler)};
+    std::thread producer;
+    SchedulerWaiterTestAccess::InterruptSpinnerWithTaskLock(scheduler, [&] {
+        producer = std::thread{[&] {
+            producer_started.set_value();
+            scheduler.scheduleFromNow([&] { finished.set_value(); }, 0ms);
+        }};
+        started.wait();
+    });
+    const auto status{result.wait_for(5s)};
+    producer.join();
+    scheduler.stop();
+    worker.join();
+    BOOST_CHECK(spinning);
+    BOOST_CHECK(status == std::future_status::ready);
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::WaitingThreads(scheduler), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_future_head_and_mock_forward)
+{
+    CScheduler scheduler{1h};
+    std::atomic<bool> early_ran{false}, late_ran{false};
+    std::promise<void> finished;
+    auto result{finished.get_future()};
+    const auto now{std::chrono::steady_clock::now()};
+    scheduler.schedule([&] { late_ran = true; }, now + 2h);
+    scheduler.scheduleFromNow([] {}, 0ms);
+    std::thread worker{[&] { scheduler.serviceQueue(); }};
+    const bool spinning{SchedulerWaiterTestAccess::WaitForSpinner(scheduler)};
+    scheduler.schedule([&] { early_ran = true; finished.set_value(); }, now + 1h);
+    // A revision interrupts this one opportunity. With no new completed work,
+    // the worker must enter the original timed wait, rather than spin again.
+    const bool sleeping{SchedulerWaiterTestAccess::WaitForSleeper(scheduler)};
+    const bool ran_before_forward{early_ran.load() || late_ran.load()};
+    scheduler.MockForward(1h);
+    const auto status{result.wait_for(5s)};
+    scheduler.stop();
+    worker.join();
+    BOOST_CHECK(spinning);
+    BOOST_CHECK(sleeping);
+    BOOST_CHECK(!ran_before_forward);
+    BOOST_CHECK(status == std::future_status::ready);
+    BOOST_CHECK(early_ran.load());
+    BOOST_CHECK(!late_ran.load());
+}
+
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_future_deadline_not_early)
+{
+    CScheduler scheduler{1h};
+    const auto future{std::chrono::steady_clock::now() + 20ms};
+    std::chrono::steady_clock::time_point ran;
+    std::vector<int> order;
+    scheduler.scheduleFromNow([] {}, 0ms);
+    scheduler.schedule([&] { ran = std::chrono::steady_clock::now(); order.push_back(1); }, future);
+    scheduler.schedule([&] { order.push_back(2); }, future);
+    scheduler.StopWhenDrained();
+    scheduler.serviceQueue();
+    // This checks deadline ordering, not a sub-millisecond completion budget.
+    BOOST_CHECK(ran >= future);
+    const std::vector<int> expected{1, 2};
+    BOOST_CHECK_EQUAL_COLLECTIONS(order.begin(), order.end(), expected.begin(), expected.end());
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::SpinningThreads(scheduler), 0U);
+}
+#endif
+
+
+
+#if defined(__APPLE__) && defined(__x86_64__)
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_stop_and_drain)
+{
+    for (const bool drain : {false, true}) {
+        CScheduler scheduler{1h};
+        int calls{0};
+        scheduler.scheduleFromNow([&] { ++calls; }, 0ms);
+        std::thread worker{[&] { scheduler.serviceQueue(); }};
+        const bool spinning{SchedulerWaiterTestAccess::WaitForSpinner(scheduler)};
+        if (drain) {
+            scheduler.StopWhenDrained();
+        } else {
+            scheduler.stop();
+        }
+        worker.join();
+        BOOST_CHECK(spinning);
+        BOOST_CHECK_EQUAL(calls, 1);
+        BOOST_CHECK(!scheduler.AreThreadsServicingQueue());
+        BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::SpinningThreads(scheduler), 0U);
+        BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::WaitingThreads(scheduler), 0U);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_budget_expires_to_wait)
+{
+    for (const auto budget : {0ms, 10ms}) {
+        for (const bool future_head : {false, true}) {
+            CScheduler scheduler{budget};
+            int calls{0};
+            bool future_ran{false};
+            if (future_head) scheduler.scheduleFromNow([&] { future_ran = true; }, 1h);
+            scheduler.scheduleFromNow([&] { ++calls; }, 0ms);
+            std::thread worker{[&] { scheduler.serviceQueue(); }};
+            // Observe eventual blocking instead of asserting a short wall time.
+            // This also rejects continuous rearming with no completed callback.
+            const bool sleeping{SchedulerWaiterTestAccess::WaitForSleeper(scheduler)};
+            const size_t spinning{SchedulerWaiterTestAccess::SpinningThreads(scheduler)};
+            scheduler.stop();
+            worker.join();
+            BOOST_CHECK(sleeping);
+            BOOST_CHECK_EQUAL(spinning, 0U);
+            BOOST_CHECK_EQUAL(calls, 1);
+            BOOST_CHECK(!future_ran);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_exception_accounting)
+{
+    CScheduler scheduler{1h};
+    scheduler.scheduleFromNow([] { throw std::runtime_error{"scheduler callback"}; }, 0ms);
+    BOOST_CHECK_THROW(scheduler.serviceQueue(), std::runtime_error);
+    BOOST_CHECK(!scheduler.AreThreadsServicingQueue());
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::SpinningThreads(scheduler), 0U);
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::WaitingThreads(scheduler), 0U);
+    int calls{0};
+    scheduler.scheduleFromNow([&] { ++calls; scheduler.stop(); }, 0ms);
+    scheduler.scheduleFromNow([&] { calls += 100; }, 0ms);
+    BOOST_CHECK_NO_THROW(scheduler.serviceQueue());
+    BOOST_CHECK_EQUAL(calls, 1);
+    BOOST_CHECK(!scheduler.AreThreadsServicingQueue());
+}
+
+BOOST_AUTO_TEST_CASE(scheduler_idle_spin_preserves_other_worker_wakeup)
+{
+    CScheduler scheduler{1h};
+    std::promise<void> blocked, release_blocked, finished;
+    auto entered{blocked.get_future()};
+    auto release{release_blocked.get_future()};
+    auto result{finished.get_future()};
+    scheduler.scheduleFromNow([] {}, 0ms);
+    std::thread first{[&] { scheduler.serviceQueue(); }};
+    const bool spinning{SchedulerWaiterTestAccess::WaitForSpinner(scheduler)};
+    std::thread second{[&] { scheduler.serviceQueue(); }};
+    const bool sleeping{SchedulerWaiterTestAccess::WaitForSleeper(scheduler)};
+    scheduler.scheduleFromNow([&] { blocked.set_value(); release.wait(); }, 0ms);
+    const auto started{entered.wait_for(5s)};
+    scheduler.scheduleFromNow([&] { finished.set_value(); }, 0ms);
+    const auto completed{result.wait_for(5s)};
+    // Always release the first callback before assertions and thread joins.
+    release_blocked.set_value();
+    scheduler.stop();
+    first.join();
+    second.join();
+    BOOST_CHECK(spinning);
+    BOOST_CHECK(sleeping);
+    BOOST_CHECK(started == std::future_status::ready);
+    BOOST_CHECK(completed == std::future_status::ready);
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::SpinningThreads(scheduler), 0U);
+    BOOST_CHECK_EQUAL(SchedulerWaiterTestAccess::WaitingThreads(scheduler), 0U);
+}
+#endif
 
 static void microTask(CScheduler& s, std::mutex& mutex, int& counter, int delta, std::chrono::steady_clock::time_point rescheduleTime)
 {
