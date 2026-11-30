@@ -1,4 +1,4 @@
-# Intel L owned GUI filesystem diagnostic v20
+# Intel L owned GUI filesystem preflight recovery v21
 
 Run one unscored 100,000-block normal GUI synchronization with the existing positive PRESYNC, full headers, tip, UTXO, VerifyDB and owned-process cleanup checks. The normal case adapter, fixture, node flags and resource readers are unchanged. No calibration, baseline comparison, model, forecast or acceptance calculation runs. The En12 sender prepares the same fixture; no baseline receiver case runs.
 
@@ -19,3 +19,7 @@ The filesystem mode and exact PID selector exclude network/keyboard tracing and 
 This window can overlap idle time after the synchronized endpoint. The normal case's first-full-header and endpoint timestamps remain exported. Record sizes/latencies are diagnostic observations, not CPU percentages, causal savings or mainnet estimates. Missing syscall types or events do not prove absence. No performance/quality cohort is retried.
 
 Apple's primary reference documents the root requirement, explicit process selector, filesystem mode, five-second timeout and event fields: https://github.com/apple-oss-distributions/system_cmds/blob/main/fs_usage/fs_usage.1 . The standard runner must demonstrate actual tool availability; access is not assumed.
+
+## L20 preflight correction
+
+The previous diagnostic reached no case or tracer because the exact expected-image guard used a hyphenated UUID while the approved reader emits32 lowercase hex digits. L21 canonicalizes only that expected manifest spelling; UUID bytes, all four other descriptor fields, comparison strictness, binary signatures and shipping content remain unchanged. The exact production identity function was checked locally against actual retained shipping bytes, including five independent rejection mutations. This is a zero-observation preflight repair, not a performance/quality retry.

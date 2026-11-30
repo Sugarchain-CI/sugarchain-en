@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-readonly here work="${RUNNER_TEMP:?}/intel-L-filesystem-diagnostic-v20"
+readonly here work="${RUNNER_TEMP:?}/intel-L-filesystem-diagnostic-v21"
 export LC_ALL=en_US.UTF-8 TZ=UTC GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0
 export PYTHONDONTWRITEBYTECODE=1
 test "$(uname -s)" = Darwin

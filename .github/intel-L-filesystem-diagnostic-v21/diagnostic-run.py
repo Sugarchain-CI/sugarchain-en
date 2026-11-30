@@ -18,8 +18,8 @@ HERE = Path(__file__).resolve().parent
 SOURCE = '979a1e40c9318ce0066c25b06e573829137fd316'
 TREE = '1fc0e63e8b4c247eaca3c30035f53a1a11f4e319'
 SENDER_SOURCE = '12ed17dbb76b3d260aa24a1323ad43c91628eeb6'
-CASE_ID = 'diagnostic-L-GUI-filesystem-fullheaders-5s'
-EXPECTED_IMAGE = {'uuid': '4c4c443b-5555-3144-a1e4-3c1b0af2284b', 'executable_sha256': '7406d36820e9f39d0170833882d79afc589c4781732f6076b7c56bc91dc6169c', 'text_section_sha256': '7bf97acdfd6ad07d602ff32093afaddbc977215d6b3a43803c17e5b252e5d9a2', 'text_section_address': 4294992752, 'text_section_bytes': 23502016}
+CASE_ID = 'diagnostic-L-GUI-filesystem-v21-fullheaders-5s'
+EXPECTED_IMAGE = {'uuid': '4c4c443b55553144a1e43c1b0af2284b', 'executable_sha256': '7406d36820e9f39d0170833882d79afc589c4781732f6076b7c56bc91dc6169c', 'text_section_sha256': '7bf97acdfd6ad07d602ff32093afaddbc977215d6b3a43803c17e5b252e5d9a2', 'text_section_address': 4294992752, 'text_section_bytes': 23502016}
 READER_SHA = '66d5631b63040b672a52646d347a0d9e11654cc9ba6db0791874333475d80b3a'
 RAW_CAP = 8 * 1024 * 1024
 
@@ -95,7 +95,7 @@ def run(work):
             completed = subprocess.run(argv, env=env, stdout=stream, stderr=subprocess.STDOUT)
         record = json.loads((work / CASE_ID / 'result.json').read_text())
         raw = single_profile_case(record)
-        result['case'] = {'name': CASE_ID, 'interface': 'gui', 'arm': 'DIAGNOSTIC_L_GUI_FILESYSTEM', 'pair': None, 'schedule_index': None,
+        result['case'] = {'name': CASE_ID, 'interface': 'gui', 'arm': 'DIAGNOSTIC_L_GUI_FILESYSTEM_V21', 'pair': None, 'schedule_index': None,
                           'diagnostic_only': True, 'profiled': True, 'scored': False, 'runtime_source': SOURCE, 'runtime_tree': TREE,
                           **compact(raw), 'profile': raw.get('profile')}
         for kind, key, cap in (('trace', 'trace_path', RAW_CAP), ('stderr', 'stderr_path', 65536)):
@@ -125,7 +125,7 @@ def run(work):
 def event(kind, value):
     text = json.dumps(value, separators=(',', ':'))
     require(len(text.encode()) < 60000, 'Diagnostic frame exceeds bounded log transport')
-    print('INTEL_L_FILESYSTEM_DIAGNOSTIC_' + kind + '_JSON=' + text, flush=True)
+    print('INTEL_L_FILESYSTEM_DIAGNOSTIC_V21_' + kind + '_JSON=' + text, flush=True)
 
 def emit(work):
     stages = work / 'stages.jsonl'
