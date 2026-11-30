@@ -1,12 +1,12 @@
-name: Unscored Intel L GUI filesystem preflight recovery v21
+name: Unscored Intel L GUI CPU diagnostic v22
 on:
   push:
     branches:
-      - 'intel-reference/en13-r14-L-GUI-filesystem-v21'
+      - 'intel-reference/en13-r14-L-GUI-CPU-diagnostic-v22'
 permissions:
   contents: read
 concurrency:
-  group: intel-L-filesystem-diagnostic-v21-${{ github.ref }}
+  group: intel-L-CPU-diagnostic-v22-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   intel-L-filesystem-diagnostic:
@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Run one unscored owned receiver filesystem diagnostic with normal correctness checks
-        run: bash .github/intel-L-filesystem-diagnostic-v21/run-diagnostic.sh
-      - name: Retain bounded diagnostic receipts and bounded owned filesystem export
+        run: bash .github/intel-L-CPU-diagnostic-v22/run-diagnostic.sh
+      - name: Publish only the bounded CMS ciphertext and safe transport pins
         if: always()
-        run: python3 -B .github/intel-L-filesystem-diagnostic-v21/diagnostic-run.py emit "${RUNNER_TEMP}/intel-L-filesystem-diagnostic-v21"
+        run: python3 -B .github/intel-L-CPU-diagnostic-v22/diagnostic-run.py emit "${RUNNER_TEMP}/intel-L-CPU-diagnostic-v22-r2"

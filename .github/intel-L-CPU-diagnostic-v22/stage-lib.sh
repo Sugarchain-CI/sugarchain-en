@@ -21,11 +21,7 @@ PY
         printf 'INTEL_NATIVE_STAGE_PASS %s duration_seconds=%s\n' "$name" "$((SECONDS - started))"
     else
         printf 'INTEL_NATIVE_STAGE_FAIL %s exit=%s duration_seconds=%s\n' "$name" "$code" "$((SECONDS - started))"
-        python3 - "$work/logs/$name.log" <<'PY'
-from pathlib import Path
-import sys
-print(Path(sys.argv[1]).read_bytes()[-6000:].decode('utf-8',errors='replace'))
-PY
+
     fi
     return "$code"
 }
