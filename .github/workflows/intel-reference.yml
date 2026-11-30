@@ -1,4 +1,4 @@
-name: Controlled Intel candidate J evidence collection v15
+name: Controlled Intel candidate K evidence collection v17
 
 on:
   push:
@@ -32,4 +32,4 @@ jobs:
         run: bash .github/intel-reference/run-reference.sh
       - name: Preserve bounded reference evidence in ordinary logs
         if: always()
-        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-J-v15"
+        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-K-v17"

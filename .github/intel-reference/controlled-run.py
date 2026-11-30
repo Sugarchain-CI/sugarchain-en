@@ -13,8 +13,8 @@ from normal_receipts import clean, compact
 HERE = Path(__file__).resolve().parent
 A_SOURCE = "12ed17dbb76b3d260aa24a1323ad43c91628eeb6"
 A_TREE = "a1c24722ca83e284a2215d7b660987aa210f5314"
-B_SOURCE = '80ddaf2d56ce8b6b4dd387e5a4abd2e21a52ed6d'
-B_TREE = '18b921d52019d19db151ada7d681a0dc1b92bea3'
+B_SOURCE = 'cb5e255389cabfb03b867e62761719daf37eee5a'
+B_TREE = 'd647d274c5be7648ca0a43fff895eec6ac30f880'
 spec = importlib.util.spec_from_file_location("boundary_telemetry", HERE / "host-telemetry.py")
 telemetry = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(telemetry)
