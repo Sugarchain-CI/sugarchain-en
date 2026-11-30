@@ -1,0 +1,8 @@
+{
+  "baseline_adapter_sha256": "de54572d06b2c2b092b04e38741caa340f3d4ade7487dfac857c176008e419fb",
+  "observer_adapter_sha256": "4b1edf74b9ae26fb222d363d29686d2c802bb66afe5cd28cb45124ef03937f33",
+  "changes": "Optional firstRPC/endpoint observer callbacks only; normal proof/cleanup/fixture functions retained.",
+  "product_edits": false,
+  "ABI": "--message-probe MODULE; absolute perf_counter firstRPC and endpoint anchors",
+  "probe_error_policy": "Unqualified CPU data; ordinary proof/cleanup remains mandatory"
+}

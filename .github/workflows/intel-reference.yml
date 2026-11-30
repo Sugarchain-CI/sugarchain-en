@@ -1,0 +1,35 @@
+name: Current-source Intel native reference
+
+on:
+  push:
+    branches:
+      - 'intel-reference/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-reference-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  intel-reference:
+    if: github.repository == 'Sugarchain-CI/sugarchain-en'
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out reviewed measurement inputs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build and measure the pinned current source
+        run: bash .github/intel-reference/run-reference.sh
+      - name: Preserve bounded reference evidence in ordinary logs
+        if: always()
+        run: python3 .github/intel-reference/reference-run.py emit "${RUNNER_TEMP}/intel-current-reference"
