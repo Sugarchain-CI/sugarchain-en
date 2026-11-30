@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "purpose": "Versioned pre-target owned-thread observation and focused-test helpers",
+  "files": [
+    {
+      "name": "probe-thread-v2.py",
+      "bytes": 18383,
+      "sha256": "b381dcb37c5c486f617d8c6ad69fac7b7ee61794fc7ff42a32d96918b5703af2"
+    },
+    {
+      "name": "run-focused.py",
+      "bytes": 3771,
+      "sha256": "2e1d5d382440c6fdb7dacf00ab2aaea62bf57085e9dd8f5edc7a9289f4f1dcae"
+    },
+    {
+      "name": "PHYSICAL_INTERVAL_CLARIFICATION_V2.json",
+      "bytes": 3518,
+      "sha256": "efc2a5ed543c25c365fcfbffcccb6416359fd8558193cc608d9dcdc5f17223e2"
+    }
+  ],
+  "measurement_started": false
+}
