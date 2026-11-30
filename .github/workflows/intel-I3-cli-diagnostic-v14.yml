@@ -1,0 +1,31 @@
+name: Unscored Intel I3 CLI receiver profile v14
+on:
+  push:
+    branches:
+      - 'intel-reference/en13-r14-I3-CLI-diagnostic-v14'
+permissions:
+  contents: read
+concurrency:
+  group: intel-I3-cli-diagnostic-v14-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  intel-I3-cli-diagnostic:
+    if: github.repository == 'Sugarchain-CI/sugarchain-en'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out reviewed diagnostic inputs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run one unscored owned receiver profile with normal correctness checks
+        run: bash .github/intel-I3-cli-diagnostic/run-diagnostic.sh
+      - name: Retain bounded diagnostic receipts and complete owned stack export
+        if: always()
+        run: python3 -B .github/intel-I3-cli-diagnostic/diagnostic-run.py emit "${RUNNER_TEMP}/intel-I3-cli-diagnostic-v14"
