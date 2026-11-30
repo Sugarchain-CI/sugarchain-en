@@ -1281,7 +1281,12 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
     Assume(mapBlocksInFlight.count(hash) <= MAX_CMPCTBLOCKS_INFLIGHT_PER_BLOCK);
 
     // Short-circuit most stuff in case it is from the same node
+#if defined(__APPLE__) && defined(__x86_64__)
+    const auto original_range{mapBlocksInFlight.equal_range(hash)};
+    for (auto range = original_range; range.first != range.second; range.first++) {
+#else
     for (auto range = mapBlocksInFlight.equal_range(hash); range.first != range.second; range.first++) {
+#endif
         if (range.first->second.first == nodeid) {
             if (pit) {
                 *pit = &range.first->second.second;
@@ -1290,8 +1295,10 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
         }
     }
 
+#if !defined(__APPLE__) || !defined(__x86_64__)
     // Make sure it's not being fetched already from same peer.
     RemoveBlockRequest(hash, nodeid);
+#endif
 
     std::list<QueuedBlock>::iterator it = state->vBlocksInFlight.insert(state->vBlocksInFlight.end(),
             {&block, std::unique_ptr<PartiallyDownloadedBlock>(pit ? new PartiallyDownloadedBlock(&m_mempool) : nullptr)});
@@ -1301,7 +1308,13 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
         state->m_ibd_delivery.Started(state->m_downloading_since.count());
         m_peers_downloading_from++;
     }
+#if defined(__APPLE__) && defined(__x86_64__)
+    // cs_main keeps the original range stable. Insert after its equivalent
+    // keys to preserve the request order used by compact blocks and stallers.
+    auto itInFlight = mapBlocksInFlight.emplace_hint(original_range.second, hash, std::make_pair(nodeid, it));
+#else
     auto itInFlight = mapBlocksInFlight.insert(std::make_pair(hash, std::make_pair(nodeid, it)));
+#endif
     if (pit) {
         *pit = &itInFlight->second.second;
     }
@@ -1556,10 +1569,19 @@ void PeerManagerImpl::FindNextBlocks(std::vector<const CBlockIndex*>& vBlocks, c
             }
 
             // Is block in-flight?
+#if defined(__APPLE__) && defined(__x86_64__)
+            const auto requested{mapBlocksInFlight.lower_bound(pindex->GetBlockHash())};
+            if (requested != mapBlocksInFlight.end() && requested->first == pindex->GetBlockHash()) {
+#else
             if (IsBlockRequested(pindex->GetBlockHash())) {
+#endif
                 if (waitingfor == -1) {
                     // This is the first already-in-flight block.
+#if defined(__APPLE__) && defined(__x86_64__)
+                    waitingfor = requested->second.first;
+#else
                     waitingfor = mapBlocksInFlight.lower_bound(pindex->GetBlockHash())->second.first;
+#endif
                 }
                 continue;
             }
