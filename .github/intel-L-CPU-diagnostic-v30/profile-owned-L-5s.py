@@ -66,7 +66,7 @@ class Profile:
         note={'status':'failed','scheduled_after_seconds':8,'sample_seconds':1,'sample_file_cap_bytes':2*1024*1024,'console_cap_bytes':16384,'pid_reaped_during_observation':False}
         self.recorder_observation=note
         sampler=None;sel=None;streams={};raw=self.directory/'recorder-8s-sample.raw';sealed=self.directory/'recorder-8s-sample.txt'
-        started=time.monotonic();deadline=record_deadline-1
+        started=time.monotonic();deadline=min(started+16,record_deadline-1)
         try:
             require(deadline-started>=1.5,'Insufficient original record deadline for observation')
             require(recorder is self.child and recorder.returncode is None and type(birth) is int and birth>0,'Pinned owned recorder required')
@@ -165,7 +165,7 @@ class Profile:
         require(code==0,'Native profiler command failed; no permission/configuration changes or fallback')
         return out
     def record(self):
-        try:self.capture(record_command(self.receiver.pid,self.sender,self.bundle),'record',CONSOLE_CAP,25,True)
+        try:self.capture(record_command(self.receiver.pid,self.sender,self.bundle),'record',CONSOLE_CAP,120,True)
         except Exception as exc:self.errors.append(type(exc).__name__+': '+str(exc))
         self.record_finished_utc_ns=time.time_ns()
     def body_started(self):
@@ -174,9 +174,12 @@ class Profile:
         self.worker=threading.Thread(target=self.record,name='owned-time-profiler',daemon=True);self.worker.start()
     def finish(self,timeout=30):
         require(not self.finished,'Only one finish');self.finished=True
-        receipt={'status':'failed','tool':'xctrace Time Profiler','seconds':5,'diagnostic_only':True,'scored':False,'target_pid':self.receiver.pid if self.receiver else None,'hook_utc_ns':self.hook,'CPU_interpretation':'PENDING observed-schema review; no percentages/gains/model','trace_bundle_path':str(self.bundle),'scope':'Exact numeric PID attach, no all-processes/launch/child-follow/sudo/fallback'}
+        receipt={'status':'failed','tool':'xctrace Time Profiler','seconds':5,'record_completion_watchdog_seconds':120,'finish_join_cap_seconds':125,'outside_actual_IBD_phase_eligible_for_CPU_hotspot_claims':False,'diagnostic_only':True,'scored':False,'target_pid':self.receiver.pid if self.receiver else None,'hook_utc_ns':self.hook,'CPU_interpretation':'PENDING observed-schema review; no percentages/gains/model','trace_bundle_path':str(self.bundle),'scope':'Exact numeric PID attach, no all-processes/launch/child-follow/sudo/fallback'}
         try:
-            require(self.worker is not None,'Full-header hook not reached');self.worker.join(timeout=min(timeout,28));require(not self.worker.is_alive(),'Profiler did not finish')
+            require(self.worker is not None,'Full-header hook not reached');
+            # Frozen callers pass the legacy30s hint. This unscored diagnostic
+            # owns a120s command watchdog plus5s bounded completion grace.
+            self.worker.join(timeout=125);require(not self.worker.is_alive(),'Profiler did not finish')
             require(not self.errors,'Profiler failed: '+'; '.join(self.errors));items,total=bundle_inventory(self.bundle);require(items and total>0,'Empty owned trace')
             toc=self.capture(['/usr/bin/xcrun','xctrace','export','--input',str(self.bundle),'--toc'],'toc',TOC_CAP,30)
             table=self.capture(['/usr/bin/xcrun','xctrace','export','--input',str(self.bundle),'--xpath','/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]'],'time-profile',XML_CAP,30)
