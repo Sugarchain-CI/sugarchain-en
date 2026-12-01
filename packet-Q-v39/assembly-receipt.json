@@ -1,0 +1,16 @@
+{
+  "actual_affected_objects": 149,
+  "manifest_sha256": "e0612068b9430295f93bfa7078890a951884a25692623c9ddfa7f7158b23e80c",
+  "native_execution": false,
+  "packet": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261201T195232-aa999e12ad07/packet-Q-pending/intel-cross-packet.tar.gz",
+  "packet_bytes": 66344985,
+  "packet_sha256": "3cc3621deb1b391ff6ba4c8cd0863303a6c9a6ca861cd4f478ad1e9ed3bfbf87",
+  "producer": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261130T165310-685ff3c3ec6a/intel-macos-Q-incremental-v1/macos/x86_64",
+  "scored_resigning": false,
+  "sdk_or_dependency_upload": false,
+  "source": "725b11e2ef11d3f8665effa3c7932e9b6ae45f5b",
+  "status": "passed",
+  "strong_runtime_proof_sha256": "12248eab80db2fc5ce6eeab137179956fbbcb541518d8d087e45a4a234825db2",
+  "strong_runtime_reader_sha256": "66d5631b63040b672a52646d347a0d9e11654cc9ba6db0791874333475d80b3a",
+  "tree": "63e4ee8a4c586241ff55257dc796763332d3c3be"
+}
