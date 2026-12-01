@@ -1,6 +1,6 @@
-# R/v41 pending comparison
+# S/v42 pending comparison
 
-Expected source 19ab4a5329aa2f0b7166f3d1b7fc4b7d04fa8bb5, tree ad668fac3c0e00a19608b4e5ddbd9f13d495e9e4. Root authored insertion-only completed wake coalescing under the queue mutex, retaining Q callback reset and unconditional stop. Actual R compilation, shipping identity, profile, proof and archive are unqualified. Expected Fc dependency projection is149 objects/13paths only; actual counts remain null until completed receipts.
+Expected source 177120a0168b4026ab6d12555bd5a1064fe80ffc, tree 1aa36e945e5cfc2192c18f99c8a9757e2e6fc3df. Root authored private known-header-identifier reuse while preserving the public block-read API and validation checks. Actual S compilation, shipping identity, profile, proof and archive are unqualified. S dependency projection and actual counts remain null until helper-derived completed receipts.
 
 Performance A remains En12; Fc is solely the build/profile base. Preserve35stages/7units/15originalproofs/16cases/6calibrations/44boundaries,5additional scheduler proofs, original fixture/order/numerical/raw/quality gates and strict V2 whole-completion CPU/wall admission. No source or workload retry is authorized by this preparation.
 

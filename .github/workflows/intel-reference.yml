@@ -1,9 +1,9 @@
-name: Controlled Intel candidate R evidence collection v41
+name: Controlled Intel candidate S evidence collection v42
 
 on:
   push:
     branches:
-      - 'intel-reference/en13-r14-controlled-R-v41'
+      - 'intel-reference/en13-r14-controlled-S-v42'
 
 permissions:
   contents: read
@@ -34,8 +34,8 @@ jobs:
         if: always()
         run: |
           set +e
-          python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-R-v41"
+          python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-S-v42"
           original_exit=$?
-          python3 .github/intel-reference/emit-completion-audits.py --work "${RUNNER_TEMP}/intel-controlled-R-v41"
+          python3 .github/intel-reference/emit-completion-audits.py --work "${RUNNER_TEMP}/intel-controlled-S-v42"
           completion_exit=$?
           test "$original_exit" -eq 0 && test "$completion_exit" -eq 0
