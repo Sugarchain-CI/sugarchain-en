@@ -452,13 +452,15 @@ void ValidationTaskRunner::Run(bool drain)
 void ValidationTaskRunner::insert(std::function<void()> func)
 {
 #if defined(__APPLE__) && defined(__x86_64__)
-    LOCK(m_mutex);
-    m_pending.emplace_back(std::move(func));
-    if (!m_stopped && m_sleeping) {
-        // Complete the notification before clearing the idle registration.
-        m_available.notify_one();
-        m_sleeping = false;
+    bool wake;
+    {
+        LOCK(m_mutex);
+        m_pending.emplace_back(std::move(func));
+        // Only the waiting worker clears its registration. A later producer
+        // must still be able to notify if this producer has not done so yet.
+        wake = !m_stopped && m_sleeping;
     }
+    if (wake) m_available.notify_one();
 #else
     bool wake;
     {
@@ -475,16 +477,8 @@ void ValidationTaskRunner::stop()
     {
         LOCK(m_mutex);
         m_stopped = true;
-#if defined(__APPLE__) && defined(__x86_64__)
-        if (m_sleeping) {
-            m_available.notify_one();
-            m_sleeping = false;
-        }
-#endif
     }
-#if !defined(__APPLE__) || !defined(__x86_64__)
     m_available.notify_one();
-#endif
     m_capacity.notify_all();
     if (m_worker.joinable()) m_worker.join();
 }
