@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE = '979a1e40c9318ce0066c25b06e573829137fd316'
 TREE = '1fc0e63e8b4c247eaca3c30035f53a1a11f4e319'
 SENDER_SOURCE = '12ed17dbb76b3d260aa24a1323ad43c91628eeb6'
-CASE_ID = 'diagnostic-L-GUI-CPU-v31-fullheaders-5s'
+CASE_ID = 'diagnostic-L-GUI-CPU-v32-fullheaders-5s'
 EXPECTED_IMAGE = {'uuid': '4c4c443b55553144a1e43c1b0af2284b', 'executable_sha256': '7406d36820e9f39d0170833882d79afc589c4781732f6076b7c56bc91dc6169c', 'text_section_sha256': '7bf97acdfd6ad07d602ff32093afaddbc977215d6b3a43803c17e5b252e5d9a2', 'text_section_address': 4294992752, 'text_section_bytes': 23502016}
 READER_SHA = '66d5631b63040b672a52646d347a0d9e11654cc9ba6db0791874333475d80b3a'
 RAW_CAP = 16 * 1024 * 1024
@@ -38,7 +38,7 @@ def admit_private_work(work, create=False):
     require(isinstance(parent_value, str) and Path(parent_value).is_absolute(), 'Existing absolute runner directory required')
     parent = Path(parent_value)
     require(parent.is_dir() and not parent.is_symlink() and parent.stat().st_uid == os.getuid(), 'Owned runner directory required')
-    expected = parent / 'intel-L-CPU-diagnostic-v31'
+    expected = parent / 'intel-L-CPU-diagnostic-v32'
     require(work.is_absolute() and work == expected and not work.is_symlink(), 'Exact private diagnostic work path required')
     if not work.exists():
         require(create, 'Diagnostic work directory missing')
@@ -247,13 +247,15 @@ sys.stdin.buffer.read(1)
 def transport_preflight(work):
     require(digest(HERE / 'transport-recipient.pem') == RECIPIENT_SHA, 'Recipient certificate differs')
     probe = work / 'cms-nonsecret-probe.txt'
-    probe.write_bytes(b'L31 fixed nonsecret transport capability probe\n')
+    probe.write_bytes(b'L32 fixed nonsecret transport capability probe\n')
     proof = private_command(cms_command(probe, work / 'cms-probe.der'), work, 'cms-probe', controlled_output=work / 'cms-probe.der')
     write(work / 'transport-qualified.json', {'status': 'passed', 'recipient_sha256': RECIPIENT_SHA, 'proof': proof})
     for label, argv in [('xcode-version', ['/usr/bin/xcodebuild', '-version']),
                         ('xctrace-record-help', ['/usr/bin/xcrun', 'xctrace', 'help', 'record']),
                         ('xctrace-export-help', ['/usr/bin/xcrun', 'xctrace', 'help', 'export'])]:
         private_command(argv, work, label)
+    help_bytes = (work / 'xctrace-record-help.stdout').read_bytes() + (work / 'xctrace-record-help.stderr').read_bytes()
+    require(b'--notify-tracing-started' in help_bytes, 'Native recorder help does not admit start-delivery flag')
 
 def seal_payload(work):
     require(digest(HERE / 'transport-recipient.pem') == RECIPIENT_SHA, 'Wrong recipient')
@@ -275,7 +277,7 @@ def seal_payload(work):
         for ext in ['stdout', 'stderr']: add(work / (name + '.' + ext), 'capabilities/' + name + '.' + ext)
     profile = work / CASE_ID / 'profile' / 'profile-evidence'
     for name in ['record.stdout', 'record.stderr', 'toc.stdout', 'toc.stderr', 'time-profile.stdout',
-                 'time-profile.stderr', 'time-profiler-receipt.json']:
+                 'time-profile.stderr', 'time-profiler-receipt.json', 'notification-preflight.json', 'recording-start-delivery.json']:
         add(profile / name, 'profile/' + name)
     for name, cap in [('recorder-8s-sample.txt', 2*1024*1024), ('recorder-sample.stdout', 16384), ('recorder-sample.stderr', 16384)]:
         observed = profile / name
@@ -370,21 +372,25 @@ def run(work):
     isolated = work / 'diagnostic-home'
     isolated.mkdir(mode=0o700)
     env = runtime_environment(work, isolated)
-    argv = [sys.executable, '-B', str(HERE / 'frozen/regtest-native-ab.py'), '--common', str(HERE / 'frozen/en8-regtest-presync.py'),
+    argv = [sys.executable, '-B', str(HERE / 'diagnostic/peer-gated-adapter.py'), '--diagnostic-peer-gate', '--common', str(HERE / 'diagnostic/peer-gated-common.py'),
             '--resources', str(HERE / 'frozen/resource_metrics.py'), '--sender', str(sender), '--receiver', str(receiver),
             '--fixture', str(work / 'regtest-100000.dat'), '--fixture-info', str(HERE / 'fixture/fixture-info.json'),
             '--work-dir', str(work / CASE_ID), '--platform', 'macos', '--arch', 'x86_64', '--trials', '1', '--trial-seconds', '300',
-            '--archive-sha256', profile['archive_sha256'], '--runtime-label', 'diagnostic-only-L-GUI-CPU-v31', '--runtime-source', SOURCE,
+            '--archive-sha256', profile['archive_sha256'], '--runtime-label', 'diagnostic-only-L-GUI-CPU-v32', '--runtime-source', SOURCE,
             '--runtime-tree', TREE, '--sender-runtime-source', SENDER_SOURCE, '--sender-sha256', baseline['cli']['sha256'],
             '--receiver-sha256', profile['sha256'], '--profiler', str(HERE / 'profile-owned-L-5s.py'), '--gui', '--gui-arg=-choosedatadir=0']
     result = {'diagnostic_only': True, 'scored': False, 'performance_acceptance': False, 'model_or_index_computed': False,
-              'source': SOURCE, 'tree': TREE, 'case_id': CASE_ID, 'expected_case_count': 1, 'status': 'running', 'argv': argv}
+              'source': SOURCE, 'tree': TREE, 'case_id': CASE_ID, 'expected_case_count': 1, 'status': 'running', 'argv': argv,
+              'diagnostic_overlay': {'adapter_sha256': digest(HERE / 'diagnostic/peer-gated-adapter.py'),
+                                     'common_sha256': digest(HERE / 'diagnostic/peer-gated-common.py'),
+                                     'accepted_comparison_common_sha256': '01b1ebcebf9a651f005f7646c8ae30000d7e7aa11bb16ef503addc213f7693bb',
+                                     'comparison_compatible': False}}
     try:
         with (work / 'logs/diagnostic-case.log').open('xb') as stream:
             completed = subprocess.run(argv, env=env, stdout=stream, stderr=subprocess.STDOUT)
         record = json.loads((work / CASE_ID / 'result.json').read_text())
         raw = single_profile_case(record)
-        result['case'] = {'name': CASE_ID, 'interface': 'gui', 'arm': 'DIAGNOSTIC_L_GUI_CPU_V31', 'pair': None, 'schedule_index': None,
+        result['case'] = {'name': CASE_ID, 'interface': 'gui', 'arm': 'DIAGNOSTIC_L_GUI_CPU_V32', 'pair': None, 'schedule_index': None,
                           'diagnostic_only': True, 'profiled': True, 'scored': False, 'runtime_source': SOURCE, 'runtime_tree': TREE,
                           **compact(raw), 'profile': raw.get('profile')}
         require(raw.get('profile', {}).get('status') == 'passed' and raw['profile'].get('CPU_schema_status') == 'private-unreviewed-no-CPU-percentage-claim', 'Private CPU collection did not complete')
@@ -407,7 +413,7 @@ def run(work):
 def event(kind, value):
     text = json.dumps(value, separators=(',', ':'))
     require(len(text.encode()) < 60000, 'Diagnostic frame exceeds bounded log transport')
-    print('INTEL_L_GUI_CPU_DIAGNOSTIC_V31_' + kind + '_JSON=' + text, flush=True)
+    print('INTEL_L_GUI_CPU_DIAGNOSTIC_V32_' + kind + '_JSON=' + text, flush=True)
 
 def emit(work):
     try:
@@ -449,7 +455,7 @@ if __name__ == '__main__':
             if work_admitted:
                 try: write(work / (action + '-failure.json'), {'error_private': traceback.format_exc()})
                 except BaseException: pass
-            print('L31_STAGE_FAILED_NO_PUBLIC_ERROR_DETAILS')
+            print('L32_STAGE_FAILED_NO_PUBLIC_ERROR_DETAILS')
         elif not work_admitted:
             event('END', {'status': 'PRIVATE_TRANSPORT_FAILED', 'source': SOURCE, 'tree': TREE,
                   'workflow_sha': os.environ.get('GITHUB_SHA'), 'run_id': int(os.environ.get('GITHUB_RUN_ID', '0')),

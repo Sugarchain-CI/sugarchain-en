@@ -8,9 +8,10 @@ BUNDLE_CAP=128*1024*1024;BUNDLE_ENTRY_CAP=4096;XML_CAP=32*1024*1024;TOC_CAP=512*
 def require(value,reason):
     if not value:raise RuntimeError(reason)
 
-def record_command(pid,sender,output):
+def record_command(pid,sender,output,notification):
     require(type(pid) is int and pid>1 and type(sender) is int and sender>1 and pid!=sender,'Only the independent owned receiver PID is admitted')
-    return ['/usr/bin/xcrun','xctrace','record','--template','Time Profiler','--attach',str(pid),'--time-limit','5s','--output',str(output),'--no-prompt']
+    require(re.fullmatch(r'org\.sugarchain\.diagnostic\.recording\.[0-9a-f]{48}',notification) is not None,'Fresh actual recording nonce required')
+    return ['/usr/bin/xcrun','xctrace','record','--template','Time Profiler','--attach',str(pid),'--time-limit','5s','--output',str(output),'--no-prompt','--notify-tracing-started',notification]
 
 def bundle_inventory(root):
     root=Path(root);total=0;items=[];entries=0
@@ -47,6 +48,7 @@ class Profile:
         require(platform.system()=='Darwin' and platform.machine()=='x86_64','Native Intel macOS required')
         self.directory=Path(directory);self.directory.mkdir(mode=0o700);self.sender=sender_proc.pid;self.receiver=None;self.child=None;self.worker=None
         self.bundle=self.directory/'receiver.trace';self.identities=[];self.endpoints=[];self.errors=[];self.commands=[];self.records={};self.finished=False;self.monitor_checks=0;self.hook=None;self.stop_requests=[];self.recorder_observation={"status":"not-due","scheduled_after_seconds":8,"sample_seconds":1};self.observation_checked=False
+        self.record_stopped=threading.Event();self.abort_record=threading.Event();self.recorder_identity_ready=threading.Event();self.recorder_identity=None;self.start_delivery=None;self.acknowledgement=None;self.phase_clocks={}
     def identity(self,phase,record=True):
         require(self.receiver and self.receiver.poll() is None and self.receiver.pid!=self.sender,'Owned receiver exited or sender selected')
         value=resources.sample(self.receiver.pid);birth=value['process_start_abstime'];require(value['pid']==self.receiver.pid and type(birth) is int and birth>0,'Missing native process birth')
@@ -54,7 +56,41 @@ class Profile:
         row={k:value[k] for k in ['pid','process_start_abstime','sampled_monotonic_ns','source']};row['phase']=phase
         if record:self.identities.append(row);self.endpoints.append({'phase':phase,'sample':value})
         return row
-    def attach(self,receiver_proc):self.receiver=receiver_proc;self.identity('attached-owned-child')
+    def attach(self,receiver_proc):
+        require(threading.current_thread() is threading.main_thread(),'Main attach thread owns notification FD')
+        require(self.worker is None,'Only one recording attach')
+        self.receiver=receiver_proc;self.identity('attached-owned-child')
+        self.phase_clocks['attach']={'utc_ns':time.time_ns(),'monotonic_ns':time.monotonic_ns()}
+        require(Path('/usr/bin/xcrun').is_file(),'xcrun unavailable; no fallback')
+        module_spec=importlib.util.spec_from_file_location('diagnostic_notify_fd',Path(__file__).parent/'notify_start_fd.py')
+        notify=importlib.util.module_from_spec(module_spec);module_spec.loader.exec_module(notify)
+        delivery=notify.Delivery('recording');self.start_delivery=delivery.name
+        receipt={'status':'failed','ack_deadline_seconds':114,'record_completion_watchdog_seconds':120,
+                 'ack_to_peer_request_cap_seconds':1,'ack_is_not_a_timestamp_or_remaining_window_proof':True}
+        try:
+            delivery.assert_empty()
+            self.worker=threading.Thread(target=self.record,name='owned-time-profiler',daemon=True);self.worker.start()
+            def check_owned_recording():
+                self.identity('ack-wait-ownership',False)
+                require(not self.record_stopped.is_set(),'Recorder finished or failed before start delivery')
+            value=delivery.wait(114,check_owned_recording)
+            check_owned_recording()
+            require(self.recorder_identity_ready.is_set() and self.recorder_identity is not None,'Owned recorder birth unavailable at acknowledgement')
+            actual=resources.sample(self.recorder_identity['pid'])
+            require(actual['pid']==self.recorder_identity['pid'] and actual['process_start_abstime']==self.recorder_identity['process_start_abstime'], 'Recorder PID/birth changed before acknowledgement')
+            self.identity('recording-start-delivery')
+            self.acknowledgement={**value,'status':'recording-start-delivery-received','recorder_identity':self.recorder_identity}
+            receipt.update(self.acknowledgement)
+        except BaseException as exc:
+            self.abort_record.set();receipt['error']=type(exc).__name__+': '+str(exc);raise
+        finally:
+            try:delivery.close()
+            except BaseException as exc:
+                self.abort_record.set();receipt['status']='failed';receipt['cancel_error']=type(exc).__name__+': '+str(exc);raise
+            finally:(self.directory/'recording-start-delivery.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        self.phase_clocks['ack']={'utc_ns':value['received_utc_ns'],'monotonic_ns':value['received_monotonic_ns']}
+        return self.acknowledgement
+
     def stop_child(self,reason):
         if self.child and self.child.poll() is None:
             self.stop_requests.append({'reason':reason,'owned_tracer_child_pid':self.child.pid})
@@ -131,11 +167,12 @@ class Profile:
         try:
             if label=='record':
                 try:
-                    initial=resources.sample(self.child.pid);require(initial['pid']==self.child.pid and type(initial['process_start_abstime']) is int and initial['process_start_abstime']>0,'Missing owned recorder birth');recorder_birth=initial['process_start_abstime']
+                    initial=resources.sample(self.child.pid);require(initial['pid']==self.child.pid and type(initial['process_start_abstime']) is int and initial['process_start_abstime']>0,'Missing owned recorder birth');recorder_birth=initial['process_start_abstime'];self.recorder_identity={k:initial[k] for k in ['pid','process_start_abstime','sampled_monotonic_ns','source']};self.recorder_identity_ready.set()
                 except Exception as exc:self.recorder_observation['initial_identity_error']=type(exc).__name__+': '+str(exc)
             for name,pipe in [('stdout',self.child.stdout),('stderr',self.child.stderr)]:os.set_blocking(pipe.fileno(),False);sel.register(pipe,selectors.EVENT_READ,name)
             while sel.get_map():
                 now=time.monotonic()
+                if label=='record':require(not self.abort_record.is_set(),'Attach notification gate failed; stop owned recorder')
                 if label=='record' and not self.observation_checked and now>=capture_started+8:
                     self.observation_checked=True
                     if self.child.poll() is None:self.observe_recorder(self.child,recorder_birth,deadline)
@@ -165,18 +202,18 @@ class Profile:
         require(code==0,'Native profiler command failed; no permission/configuration changes or fallback')
         return out
     def record(self):
-        try:self.capture(record_command(self.receiver.pid,self.sender,self.bundle),'record',CONSOLE_CAP,120,True)
+        try:self.capture(record_command(self.receiver.pid,self.sender,self.bundle,self.start_delivery),'record',CONSOLE_CAP,120,True)
         except Exception as exc:self.errors.append(type(exc).__name__+': '+str(exc))
-        self.record_finished_utc_ns=time.time_ns()
+        self.record_finished_utc_ns=time.time_ns();self.record_stopped.set()
     def body_started(self):
-        require(self.worker is None,'One profiling window only');self.hook=time.time_ns();self.identity('full-headers-before-profiler')
-        require(Path('/usr/bin/xcrun').is_file(),'xcrun unavailable; no fallback')
-        self.worker=threading.Thread(target=self.record,name='owned-time-profiler',daemon=True);self.worker.start()
+        require(self.worker is not None and self.acknowledgement is not None and self.hook is None,'One full-header phase marker after acknowledged attach only')
+        self.hook=time.time_ns();self.identity('full-headers-phase-marker')
+        self.phase_clocks['full_headers']={'utc_ns':self.hook,'monotonic_ns':time.monotonic_ns()}
     def finish(self,timeout=30):
         require(not self.finished,'Only one finish');self.finished=True
         receipt={'status':'failed','tool':'xctrace Time Profiler','seconds':5,'record_completion_watchdog_seconds':120,'finish_join_cap_seconds':125,'outside_actual_IBD_phase_eligible_for_CPU_hotspot_claims':False,'diagnostic_only':True,'scored':False,'target_pid':self.receiver.pid if self.receiver else None,'hook_utc_ns':self.hook,'CPU_interpretation':'PENDING observed-schema review; no percentages/gains/model','trace_bundle_path':str(self.bundle),'scope':'Exact numeric PID attach, no all-processes/launch/child-follow/sudo/fallback'}
         try:
-            require(self.worker is not None,'Full-header hook not reached');
+            require(self.worker is not None,'Recording attach not reached');
             # Frozen callers pass the legacy30s hint. This unscored diagnostic
             # owns a120s command watchdog plus5s bounded completion grace.
             self.worker.join(timeout=125);require(not self.worker.is_alive(),'Profiler did not finish')
@@ -201,7 +238,17 @@ class Profile:
                         except ET.ParseError:item['XML_parse_failed']=True
                     shapes[label]=item
             receipt['unvalidated_structural_shapes_only']=shapes
-        receipt.update(recorder_observation=self.recorder_observation,identity_checks=self.identities,resource_endpoints=self.endpoints,monitor_checks=self.monitor_checks,commands=self.commands,command_receipts=self.records,errors=self.errors,stop_requests=self.stop_requests,finished_utc_ns=time.time_ns(),record_finished_utc_ns=getattr(self,'record_finished_utc_ns',None))
+        receipt.update(phase_clocks=self.phase_clocks,recording_start_acknowledgement=self.acknowledgement,recorder_observation=self.recorder_observation,identity_checks=self.identities,resource_endpoints=self.endpoints,monitor_checks=self.monitor_checks,commands=self.commands,command_receipts=self.records,errors=self.errors,stop_requests=self.stop_requests,finished_utc_ns=time.time_ns(),record_finished_utc_ns=getattr(self,'record_finished_utc_ns',None))
         (self.directory/'time-profiler-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');return receipt
 
-def prepare(directory,sender_proc):return Profile(directory,sender_proc)
+def prepare(directory,sender_proc):
+    profile=Profile(directory,sender_proc)
+    value={'status':'failed','native_qualification_required_before_receiver_launch':True}
+    try:
+        spec=importlib.util.spec_from_file_location('native_notify_preflight',Path(__file__).parent/'notify_start_fd.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        value.update(module.qualify_native())
+    except BaseException as exc:
+        value['error']=type(exc).__name__+': '+str(exc);raise
+    finally:(profile.directory/'notification-preflight.json').write_text(json.dumps(value,indent=2)+'\n')
+    return profile
