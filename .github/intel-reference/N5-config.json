@@ -1,8 +1,8 @@
 {
-  "input_test_binary_sha256": "6871a2e5bd11dce17efe7ad1c9883a8febc083641dee4d84d628ceeca361809e",
-  "packet_manifest_sha256": "5897906ae228b6b0494319fca45d15a868c353a060c98a9a6e7c57ecc2b43f9b",
-  "packet_sha256": "30954904e463896998affdd0cb4593ecc044808ced215f70c46c3704182e02c2",
-  "qualified_json_sha256": "b2530a3df236dbe18869c651830d66dfcb65b25be1627795f8c86b8f8d964192",
+  "input_test_binary_sha256": "10356b5a88f70dbe7d81bad4f8529633eb493c01211d773bb84741d716c340cd",
+  "packet_manifest_sha256": "5f0de913c6eaaf8060323695091ac09d6cf8e1d9125cae9abad435166d171551",
+  "packet_sha256": "43a6580ea23c95a7b918091bbef85327310330c4e1b2759ea82d4c56bdbe029b",
+  "qualified_json_sha256": "7fc1e95f5f6a2bb2dec039772eed876f663e694d6dba9181a1b0003206078f41",
   "required_native_proof_cases": [
     "scheduler_tests/validation_semaphore_idle_bursts_and_reentrant_fifo",
     "scheduler_tests/validation_semaphore_multiproducer_backpressure",
@@ -10,13 +10,13 @@
     "scheduler_tests/validation_semaphore_flush_exception_and_target_lifetime",
     "scheduler_tests/validation_worker_capacity_and_shutdown"
   ],
-  "root_reviewed_source_record_sha256": "de0bedeec8982f9278edb2c140ff2ec59df992b451fe95cd4eaf93a196e0c784",
+  "root_reviewed_source_record_sha256": "9222a0485b926d1dd8d99d480636efae2c24ab1983cd66f99979efcfd67f9d2b",
   "run_attempt": null,
   "run_id": null,
   "schema": 2,
-  "source": "7e06690dbb717508324870a80b7272f565aa4aff",
+  "source": "f86edd0170ad95e2efb3c2791b746be30e4180b3",
   "test_file_provenance_kind": "root-reviewed-source-tree-pin-not-native-source-file-read",
   "test_file_sha256": "739cc7a60fd49108f52511c11c04dec78351a1029834a01fac1112562c13c9ce",
-  "tree": "0cdea54941b162d86ce93577fc61535aa74a62d4",
+  "tree": "54fa37188130cc9d4ae6378f1dd7f2432c394ee0",
   "workflow_head": null
 }
