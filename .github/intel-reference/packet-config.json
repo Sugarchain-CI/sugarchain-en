@@ -1,9 +1,9 @@
 {
-  "manifest_sha256": "e0612068b9430295f93bfa7078890a951884a25692623c9ddfa7f7158b23e80c",
-  "packet_git_commit": "24645620a2b9755a05e8204807695df6104085f2",
-  "packet_sha256": "3cc3621deb1b391ff6ba4c8cd0863303a6c9a6ca861cd4f478ad1e9ed3bfbf87",
-  "packet_url": "https://raw.githubusercontent.com/Sugarchain-CI/sugarchain-en/24645620a2b9755a05e8204807695df6104085f2/packet-Q-v39/intel-cross-packet.tar.gz",
+  "manifest_sha256": "600205a5736cfb5ab9664ffd6d76d8df03c54d67cd84f9b6fd76f4cefc7f1f2f",
+  "packet_git_commit": "080b8a03f31f640f39035cb28b23281406759777",
+  "packet_sha256": "360d8d427a09757d84f85406dd4a1538cfc4afd474d1d387ddb3cda54adf7f4a",
+  "packet_url": "https://raw.githubusercontent.com/Sugarchain-CI/sugarchain-en/080b8a03f31f640f39035cb28b23281406759777/packet-R-v41/intel-cross-packet.tar.gz",
   "schema": 1,
-  "source": "725b11e2ef11d3f8665effa3c7932e9b6ae45f5b",
-  "tree": "63e4ee8a4c586241ff55257dc796763332d3c3be"
+  "source": "19ab4a5329aa2f0b7166f3d1b7fc4b7d04fa8bb5",
+  "tree": "ad668fac3c0e00a19608b4e5ddbd9f13d495e9e4"
 }

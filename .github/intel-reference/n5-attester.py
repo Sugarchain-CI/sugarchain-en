@@ -7,9 +7,9 @@ import os
 from pathlib import Path
 import re
 
-SOURCE = '725b11e2ef11d3f8665effa3c7932e9b6ae45f5b'
-TREE = '63e4ee8a4c586241ff55257dc796763332d3c3be'
-ROOT_N_COMMIT_SHA256 = '46e97fbb0ba474b054cbad614f32c853f0592d88d770dce2d3836f5d1b3feb23'
+SOURCE = '19ab4a5329aa2f0b7166f3d1b7fc4b7d04fa8bb5'
+TREE = 'ad668fac3c0e00a19608b4e5ddbd9f13d495e9e4'
+ROOT_N_COMMIT_SHA256 = '853881c0c611da887a9029e18c359591d0925f621175b1948d0e6c6169c78a62'
 TEST_FILE_SHA256 = '739cc7a60fd49108f52511c11c04dec78351a1029834a01fac1112562c13c9ce'
 CASES = (
     'scheduler_tests/validation_semaphore_idle_bursts_and_reentrant_fifo',

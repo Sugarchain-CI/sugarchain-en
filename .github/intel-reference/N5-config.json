@@ -1,8 +1,8 @@
 {
-  "input_test_binary_sha256": "0f81dc60e10b3be26e8f1b41043347294acb787737977fc5607d88c6c8044f86",
-  "packet_manifest_sha256": "e0612068b9430295f93bfa7078890a951884a25692623c9ddfa7f7158b23e80c",
-  "packet_sha256": "3cc3621deb1b391ff6ba4c8cd0863303a6c9a6ca861cd4f478ad1e9ed3bfbf87",
-  "qualified_json_sha256": "27ee5d25ac80fc318d28c52730e9678cc2c63d120f41a7e137d781a9830403a0",
+  "input_test_binary_sha256": "a34a116fc10f0485f2073ae5524cee25c5f74bc9e299d13af87d7910e07e98a3",
+  "packet_manifest_sha256": "600205a5736cfb5ab9664ffd6d76d8df03c54d67cd84f9b6fd76f4cefc7f1f2f",
+  "packet_sha256": "360d8d427a09757d84f85406dd4a1538cfc4afd474d1d387ddb3cda54adf7f4a",
+  "qualified_json_sha256": "83dde2decb0151cc447499a51b796a8d7d7fc24c5dfc1f0a88dfb9fedff9fb9a",
   "required_native_proof_cases": [
     "scheduler_tests/validation_semaphore_idle_bursts_and_reentrant_fifo",
     "scheduler_tests/validation_semaphore_multiproducer_backpressure",
@@ -10,13 +10,13 @@
     "scheduler_tests/validation_semaphore_flush_exception_and_target_lifetime",
     "scheduler_tests/validation_worker_capacity_and_shutdown"
   ],
-  "root_reviewed_source_record_sha256": "46e97fbb0ba474b054cbad614f32c853f0592d88d770dce2d3836f5d1b3feb23",
+  "root_reviewed_source_record_sha256": "853881c0c611da887a9029e18c359591d0925f621175b1948d0e6c6169c78a62",
   "run_attempt": null,
   "run_id": null,
   "schema": 2,
-  "source": "725b11e2ef11d3f8665effa3c7932e9b6ae45f5b",
+  "source": "19ab4a5329aa2f0b7166f3d1b7fc4b7d04fa8bb5",
   "test_file_provenance_kind": "root-reviewed-source-tree-pin-not-native-source-file-read",
   "test_file_sha256": "739cc7a60fd49108f52511c11c04dec78351a1029834a01fac1112562c13c9ce",
-  "tree": "63e4ee8a4c586241ff55257dc796763332d3c3be",
+  "tree": "ad668fac3c0e00a19608b4e5ddbd9f13d495e9e4",
   "workflow_head": null
 }

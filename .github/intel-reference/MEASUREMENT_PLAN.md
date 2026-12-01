@@ -1,6 +1,6 @@
-# Q/v39 pending comparison
+# R/v41 pending comparison
 
-Expected source 725b11e2ef11d3f8665effa3c7932e9b6ae45f5b, tree 63e4ee8a4c586241ff55257dc796763332d3c3be. Root authored worker-only sleeping registration with after-unlock CV notification and allocation-free callback reset before relock. Actual Q compilation, shipping identity, profile, proof and archive are unqualified. Expected Fc dependency projection is149 objects/13paths only; actual counts remain null until completed receipts.
+Expected source 19ab4a5329aa2f0b7166f3d1b7fc4b7d04fa8bb5, tree ad668fac3c0e00a19608b4e5ddbd9f13d495e9e4. Root authored insertion-only completed wake coalescing under the queue mutex, retaining Q callback reset and unconditional stop. Actual R compilation, shipping identity, profile, proof and archive are unqualified. Expected Fc dependency projection is149 objects/13paths only; actual counts remain null until completed receipts.
 
 Performance A remains En12; Fc is solely the build/profile base. Preserve35stages/7units/15originalproofs/16cases/6calibrations/44boundaries,5additional scheduler proofs, original fixture/order/numerical/raw/quality gates and strict V2 whole-completion CPU/wall admission. No source or workload retry is authorized by this preparation.
 
