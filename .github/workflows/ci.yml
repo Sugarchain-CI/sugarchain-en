@@ -170,7 +170,7 @@ jobs:
     # complete matrix; unrelated branch pushes do not trigger this workflow.
     if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
-    timeout-minutes: 120
+    timeout-minutes: 240
 
     strategy:
       fail-fast: false
@@ -281,6 +281,9 @@ jobs:
           otool -L "${RUNNER_TEMP}/native-jthread"
           "${RUNNER_TEMP}/native-jthread"
 
+      - name: Build native CapnProto with the selected C++ runtime
+        run: ./ci/test/03_setup_native_capnp.sh
+
       - name: Set Ccache directory
         run: echo "CCACHE_DIR=${RUNNER_TEMP}/ccache_dir" >> "$GITHUB_ENV"
 
@@ -305,8 +308,11 @@ jobs:
           # libc++ flags after sourcing them, preserving the original tests.
           cat > "${RUNNER_TEMP}/native-ci-env.sh" <<'ENV'
           source "${SUGARCHAIN_MAC_ENV}"
+          test -n "${SUGARCHAIN_NATIVE_CAPNP_PREFIX}"
+          export PATH="${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/bin:${PATH}"
+          export PKG_CONFIG_PATH="${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
           export OBJCXXFLAGS="${CXXFLAGS}"
-          export BITCOIN_CONFIG="${BITCOIN_CONFIG} -DCMAKE_CXX_FLAGS='${CXXFLAGS}' -DCMAKE_OBJCXX_FLAGS='${OBJCXXFLAGS}' -DCMAKE_EXE_LINKER_FLAGS='${LDFLAGS} -Wl,-stack_size -Wl,0x80000' -DCMAKE_SHARED_LINKER_FLAGS='${LDFLAGS}' -DCMAKE_MODULE_LINKER_FLAGS='${LDFLAGS}'"
+          export BITCOIN_CONFIG="${BITCOIN_CONFIG} -DCapnProto_DIR='${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/lib/cmake/CapnProto' -DCAPNP_EXECUTABLE='${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/bin/capnp' -DCAPNPC_CXX_EXECUTABLE='${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/bin/capnpc-c++' -DCMAKE_CXX_FLAGS='${CXXFLAGS}' -DCMAKE_OBJCXX_FLAGS='${OBJCXXFLAGS}' -DCMAKE_EXE_LINKER_FLAGS='${LDFLAGS} -Wl,-stack_size -Wl,0x80000' -DCMAKE_SHARED_LINKER_FLAGS='${LDFLAGS}' -DCMAKE_MODULE_LINKER_FLAGS='${LDFLAGS}'"
           ENV
           FILE_ENV="${RUNNER_TEMP}/native-ci-env.sh" ./ci/test_run_all.sh
         env:
