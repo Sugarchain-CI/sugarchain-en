@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "source": "979a1e40c9318ce0066c25b06e573829137fd316",
+  "tree": "1fc0e63e8b4c247eaca3c30035f53a1a11f4e319",
+  "packet_git_commit": "7504f0de7d3a1e7852e046cd9e4291a8fbc46026",
+  "packet_url": "https://raw.githubusercontent.com/Sugarchain-CI/sugarchain-en/7504f0de7d3a1e7852e046cd9e4291a8fbc46026/packet-L-v18/intel-cross-packet.tar.gz",
+  "packet_sha256": "8d6cc60e15ca6c93d53d43386e4765baadbb203a5c5f5e5018f86076f4b977b6",
+  "manifest_sha256": "222d2331d81cb26d5193a24bb496b2ff7becc4a6dd6c53c2b1eb146e039dfa8c"
+}

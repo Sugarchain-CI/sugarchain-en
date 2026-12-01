@@ -1,0 +1,13 @@
+# L26 private CPU preflight recovery
+
+One unscored100000-block GUI synchronization uses the unchanged source979a1e40c9318ce0066c25b06e573829137fd316/tree1fc0e63e8b4c247eaca3c30035f53a1a11f4e319, packet7504 and shipping GUI7406d36820e9f39d0170833882d79afc589c4781732f6076b7c56bc91dc6169c. The actual shipping identity guard, PRESYNC/tip/UTXO/VerifyDB/cleanup checks, five-second owned-PID TimeProfiler command, crypto suite and zero-model contract are unchanged.
+
+The previous diagnostic failed during host-tool preflight before a GUI case or CPU recording. Root-authenticated private evidence identifies an overly broad process file-size limit on helper descendants. L26 bounds only captured stdout/stderr and explicitly identified CMS output, not unrelated Xcode cache files. No process-wide file-size limit is imposed by private_command. The replacement is root-authored, tested separately and copied verbatim. This is a zero-observation preflight repair, not a throughput/quality retry.
+
+The collector targets exactly the owned receiver PID with three native birth snapshots and bounded monitoring. Trace128MiB/all4096 entries, TOC512KiB, time-profile export32MiB and console64KiB caps remain. Source, node arguments, benchmark fixture and profiler implementation are unchanged; only fresh v26 namespace metadata differs. Unknown tool/permission/schema/overlap cannot yield qualified CPU shares or a speed claim, and no automatic alternate method runs.
+
+All rawtrace/TOC/XML, argv/env and private errors stay in the fixed regular-file encrypted payload. Explicit minimal environment applies to the whole normal adapter, sender, receiver and profiler; actual HOME is preserved, with CFFIXED_USER_HOME plus explicit datadir providing isolation. Owned0700 work and umask077 precede all writes including standalone emit. Unsafe existing paths are rejected without chmod.
+
+Native CMS preflight must support DER RSAOAEP SHA256/MGF1SHA256 and AES256CBC with public recipient SHA07dec006bd452ba486efd0ebd575329a17af101ef8d4ca22703f73af9bef6b47. Only ciphertext frames and safe pins/status are public; maximum ciphertext16MiB, no upload-artifact/cache/storage service. Root verifies authenticated exact GitHub head/run/job plus outerSHA before private Nana decryption. CBC and inner hashes are not authentication. No private/release key is read by runner or preparer.
+
+Exactly one standard public macos-15-intel job,23 runtime paths and ten normal phases are prepared. No source/build/Git/API/native profiling/model action occurs during preparation. All previous frozen bundles and failures remain preserved. Actual CPU schema, units, process/thread/image identity and sample/body overlap require private observed-data review after collection.

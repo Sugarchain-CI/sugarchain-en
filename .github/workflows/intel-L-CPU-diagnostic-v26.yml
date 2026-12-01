@@ -1,0 +1,31 @@
+name: Unscored Intel L GUI CPU diagnostic v26
+on:
+  push:
+    branches:
+      - 'intel-reference/en13-r14-L-GUI-CPU-diagnostic-v26'
+permissions:
+  contents: read
+concurrency:
+  group: intel-L-CPU-diagnostic-v26-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  intel-L-CPU-diagnostic-v26:
+    if: github.repository == 'Sugarchain-CI/sugarchain-en'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out reviewed diagnostic inputs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run one unscored owned receiver CPU diagnostic with normal correctness checks
+        run: bash .github/intel-L-CPU-diagnostic-v26/run-diagnostic.sh
+      - name: Publish only the bounded CMS ciphertext and safe transport pins
+        if: always()
+        run: python3 -B .github/intel-L-CPU-diagnostic-v26/diagnostic-run.py emit "${RUNNER_TEMP}/intel-L-CPU-diagnostic-v26"
