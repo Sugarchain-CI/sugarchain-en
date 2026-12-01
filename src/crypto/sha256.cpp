@@ -4,7 +4,10 @@
 
 #include <crypto/sha256.h>
 #include <crypto/common.h>
+#if defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64)) && \
+    defined(ENABLE_SSE41) && defined(ENABLE_X86_SHANI)
 #include <crypto/yespower-1.0.1/sha256-dispatch.h>
+#endif
 
 #include <algorithm>
 #include <cassert>
