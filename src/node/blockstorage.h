@@ -212,6 +212,10 @@ class BlockManager
 #endif
 
 private:
+    /** Insert an unchanged header using its already computed identifier. */
+    CBlockIndex* AddToBlockIndexWithHash(const CBlockHeader& block, const uint256& hash, CBlockIndex*& best_header)
+        EXCLUSIVE_LOCKS_REQUIRED(cs_main);
+
     const CChainParams& GetParams() const { return m_opts.chainparams; }
     const Consensus::Params& GetConsensus() const { return m_opts.chainparams.GetConsensus(); }
     /**

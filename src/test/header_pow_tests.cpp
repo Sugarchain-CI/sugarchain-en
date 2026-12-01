@@ -243,6 +243,116 @@ extern "C" int __wrap_yespower(yespower_local_t* local, const uint8_t* input, si
 
 BOOST_FIXTURE_TEST_SUITE(header_pow_tests, HeaderPoWSetup)
 
+BOOST_FIXTURE_TEST_CASE(indexed_header_identifier_reuse_preserves_validation, RegTestingSetup)
+{
+    auto& chainman{*m_node.chainman};
+    const auto& params{chainman.GetConsensus()};
+    CBlockHeader header{chainman.GetParams().GenesisBlock()};
+    const CBlockIndex* parent;
+    size_t initial_size;
+    {
+        LOCK(cs_main);
+        parent = chainman.m_blockman.LookupBlockIndex(header.GetHash());
+        BOOST_REQUIRE(parent != nullptr);
+        initial_size = chainman.BlockIndex().size();
+        header.nVersion = 4;
+        header.hashPrevBlock = parent->GetBlockHash();
+        header.nTime = static_cast<uint32_t>(parent->GetMedianTimePast() + 1);
+        header.nBits = GetNextWorkRequired(parent, &header, params);
+    }
+    const auto solve = [&](CBlockHeader& candidate) {
+        candidate.nNonce = 0;
+        while (!CheckBlockProofOfWork(candidate, params)) ++candidate.nNonce;
+    };
+    const auto check_index = [&](const CBlockHeader& candidate, const CBlockIndex* index) {
+        const auto hash{candidate.GetHash()};
+        LOCK(cs_main);
+        const auto& blocks{chainman.BlockIndex()};
+        const auto it{blocks.find(hash)};
+        BOOST_REQUIRE(it != blocks.end());
+        BOOST_REQUIRE(&it->second == index);
+        BOOST_CHECK(index->phashBlock == &it->first);
+        BOOST_CHECK(index->GetBlockHash() == hash);
+        BOOST_CHECK(index->GetBlockHeader().GetHash() == hash);
+        BOOST_CHECK(index->pprev == parent);
+        BOOST_CHECK_EQUAL(index->nHeight, parent->nHeight + 1);
+    };
+    const auto reject = [&](const CBlockHeader& candidate, bool min_pow_checked, const char* reason) {
+        const auto hash{candidate.GetHash()};
+        size_t before;
+        const CBlockIndex* best;
+        {
+            LOCK(cs_main);
+            before = chainman.BlockIndex().size();
+            best = chainman.m_best_header;
+            BOOST_REQUIRE(chainman.m_blockman.LookupBlockIndex(hash) == nullptr);
+        }
+        BlockValidationState state;
+        BOOST_CHECK(!chainman.ProcessNewBlockHeaders(std::span{&candidate, 1}, min_pow_checked, state, nullptr));
+        BOOST_CHECK(state.IsInvalid());
+        BOOST_CHECK_EQUAL(state.GetRejectReason(), reason);
+        LOCK(cs_main);
+        BOOST_CHECK_EQUAL(chainman.BlockIndex().size(), before);
+        BOOST_CHECK(chainman.m_best_header == best);
+        BOOST_CHECK(chainman.m_blockman.LookupBlockIndex(hash) == nullptr);
+    };
+
+    solve(header);
+    reject(header, false, "too-little-chainwork");
+    const CBlockIndex* first{nullptr};
+    BlockValidationState accepted;
+    BOOST_REQUIRE(chainman.ProcessNewBlockHeaders(std::span{&header, 1}, true, accepted, &first));
+    BOOST_REQUIRE(first != nullptr);
+    check_index(header, first);
+    {
+        LOCK(cs_main);
+        BOOST_CHECK_EQUAL(chainman.BlockIndex().size(), initial_size + 1);
+        BOOST_CHECK(chainman.m_best_header == first);
+    }
+
+    const CBlockIndex* duplicate{nullptr};
+    BlockValidationState repeated;
+    BOOST_REQUIRE(chainman.ProcessNewBlockHeaders(std::span{&header, 1}, true, repeated, &duplicate));
+    BOOST_CHECK(duplicate == first);
+    {
+        LOCK(cs_main);
+        BOOST_CHECK(chainman.m_blockman.AddToBlockIndex(header, chainman.m_best_header) == first);
+        BOOST_CHECK_EQUAL(chainman.BlockIndex().size(), initial_size + 1);
+        BOOST_CHECK(chainman.m_best_header == first);
+    }
+    check_index(header, duplicate);
+
+    CBlockHeader sibling{header};
+    sibling.hashMerkleRoot.SetNull();
+    BOOST_REQUIRE(sibling.hashMerkleRoot != header.hashMerkleRoot);
+    solve(sibling);
+    BOOST_REQUIRE(sibling.GetHash() != header.GetHash());
+    const CBlockIndex* second{nullptr};
+    BlockValidationState sibling_state;
+    BOOST_REQUIRE(chainman.ProcessNewBlockHeaders(std::span{&sibling, 1}, true, sibling_state, &second));
+    BOOST_REQUIRE(second != nullptr);
+    BOOST_CHECK(second != first);
+    check_index(sibling, second);
+    check_index(header, first);
+    {
+        LOCK(cs_main);
+        BOOST_CHECK_EQUAL(chainman.BlockIndex().size(), initial_size + 2);
+        BOOST_CHECK(chainman.m_best_header == first);
+    }
+
+    CBlockHeader invalid_pow{header};
+    do { ++invalid_pow.nNonce; } while (CheckBlockProofOfWork(invalid_pow, params));
+    reject(invalid_pow, true, "high-hash");
+
+    CBlockHeader too_old{header};
+    {
+        LOCK(cs_main);
+        too_old.nTime = static_cast<uint32_t>(parent->GetMedianTimePast());
+    }
+    solve(too_old);
+    reject(too_old, true, "time-too-old");
+}
+
 BOOST_AUTO_TEST_CASE(sha256d_batch_runs_lead_only_after_valid_first_proof)
 {
     const auto regtest{CChainParams::RegTest({})};

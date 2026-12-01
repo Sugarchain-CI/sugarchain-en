@@ -4373,7 +4373,7 @@ bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValida
         LogDebug(BCLog::VALIDATION, "%s: not adding new block header %s, missing anti-dos proof-of-work validation\n", __func__, hash.ToString());
         return state.Invalid(BlockValidationResult::BLOCK_HEADER_LOW_WORK, "too-little-chainwork");
     }
-    CBlockIndex* pindex{m_blockman.AddToBlockIndex(block, m_best_header)};
+    CBlockIndex* pindex{m_blockman.AddToBlockIndexWithHash(block, hash, m_best_header)};
     // Only the actual successful CheckBlockHeader above establishes evidence;
     // genesis takes a separate path, and fuzz's simplified check is not proof.
     pindex->m_checked_yespower = hash != GetConsensus().hashGenesisBlock &&
