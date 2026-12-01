@@ -1,0 +1,539 @@
+{
+  "architecture": "x86_64",
+  "compiler_core_version": "19.1.7",
+  "files": {
+    "clang-version.txt": {
+      "bytes": 118,
+      "mode": "0o664",
+      "sha256": "d55fcb3e9abb393ac95ffffa5fe52c13c79abead018abb911a0f46a324b0f91d"
+    },
+    "compiled-payload-verification.json": {
+      "bytes": 22543,
+      "mode": "0o664",
+      "sha256": "ad6c8521d37b1e1ff8c65b453abaca19c6433d85e96e3a495001f86c4f612d62"
+    },
+    "incremental/configure-verification.json": {
+      "bytes": 825,
+      "mode": "0o664",
+      "sha256": "9a8556245db411ef22073473317138473b612e7b6e22d9b1c64889a2e7b8d604"
+    },
+    "incremental/qualified.json": {
+      "bytes": 908,
+      "mode": "0o664",
+      "sha256": "b2530a3df236dbe18869c651830d66dfcb65b25be1627795f8c86b8f8d964192"
+    },
+    "incremental/rebuild-verification.json": {
+      "bytes": 44115,
+      "mode": "0o664",
+      "sha256": "f7395363b08328afcf6d9c26478ee034ff568c547c4f69ff2e97eba83159bfaf"
+    },
+    "incremental/strong-runtime-proof.json": {
+      "bytes": 29098,
+      "mode": "0o664",
+      "sha256": "ecf958593cb2bc024824937533facfac5201f79c8bbe9ec2551c44541a92fc18"
+    },
+    "linker-version.txt": {
+      "bytes": 18,
+      "mode": "0o664",
+      "sha256": "f102713ef5dd314c001d2eb9a634230e1feb8f742cf1bef422cc35f93d3dd22b"
+    },
+    "macos-x86_64-provenance.json": {
+      "bytes": 1199,
+      "mode": "0o664",
+      "sha256": "068897e2640f7bc894a22ca60989e65948e695731783d3c8da62fb11f32e60a8"
+    },
+    "profile-unstripped/SHA256SUMS": {
+      "bytes": 237,
+      "mode": "0o664",
+      "sha256": "f43679b304f6ca907467e150d5a4a02277e9993739b03a9c35a4a1dac2b7c3f2"
+    },
+    "profile-unstripped/SOURCE_SHA": {
+      "bytes": 41,
+      "mode": "0o664",
+      "sha256": "f8adf671fbc87fea4c58215df38d0f908b9a75352b7cbee6f474141f7d94d940"
+    },
+    "profile-unstripped/SOURCE_TREE": {
+      "bytes": 41,
+      "mode": "0o664",
+      "sha256": "a0b375cedc8d9c5fb4fefaf6b5243504c75d1ef77a1ba256ad1c6f2cd8d671f9"
+    },
+    "profile-unstripped/sugarchain-qt": {
+      "bytes": 42301024,
+      "mode": "0o775",
+      "sha256": "c8800e924ffdd34fd71e74c77e0e064a824f6310c5e186937074d995315ac972"
+    },
+    "profile-unstripped/test_bitcoin": {
+      "bytes": 35226512,
+      "mode": "0o775",
+      "sha256": "6871a2e5bd11dce17efe7ad1c9883a8febc083641dee4d84d628ceeca361809e"
+    },
+    "profile.json": {
+      "bytes": 14831,
+      "mode": "0o664",
+      "sha256": "ffbc00f78f4c79e721f94cfbde92d1576130cb43082bdebad9f5e4d9f1bf7279"
+    },
+    "release/sugarchain-en-31.1.2-macos-x86_64-cli.tar.gz": {
+      "bytes": 13785152,
+      "mode": "0o664",
+      "sha256": "26537490917bc995f70ba3d3299c9b0230fe17af63c47872228f327f6ba0809e"
+    },
+    "release/sugarchain-en-31.1.2-macos-x86_64.zip": {
+      "bytes": 18878668,
+      "mode": "0o664",
+      "sha256": "d17111d168f2a7d82d54dcd8b9bf197d1b480ca6f203f752553ea804cbaf2a34"
+    },
+    "static-verification.json": {
+      "bytes": 5547,
+      "mode": "0o664",
+      "sha256": "36003d7f35f6aea8f96b7ede4674e25c9f7492986c6289a15b94d16ec47a9005"
+    }
+  },
+  "minimum_macos": "14.0",
+  "optimization": "O3; ThinLTO",
+  "profile_policy": "Separate symbol-preserving app; unscored only",
+  "programs": {
+    "cli": {
+      "archive": "release/sugarchain-en-31.1.2-macos-x86_64-cli.tar.gz",
+      "archive_member": "sugarchain-en-31.1.2-macos-x86_64-cli/bin/sugarchaind",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 14544,
+          "sha256": "48b19a506ee35e39dfcfe9b88370f371e22d51a4e177aa77a18540c4d03bd652",
+          "vm_address": 4309520384
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 24,
+          "sha256": "4231d88990e6f7d1c9ed4bcb43ed55b6f292e581accda4dc2ea8f32749053357",
+          "vm_address": 4309534928
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 128,
+          "sha256": "c1214f40e7d7d0fb98b1689254a2a236f9cef25292956351f94e6a8f4fdc08a0",
+          "vm_address": 4309519392
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 154848,
+          "sha256": "d085b5d614143dee2bd94ae2f4930b087aee81d6cd047f2ce2c2f9138e7e3dc8",
+          "vm_address": 4309364544
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 3904,
+          "sha256": "522014f8ffcc62b301b012f585bf083eefda5783f9594f387c43b4e53a4c32a8",
+          "vm_address": 4309360640
+        },
+        "__TEXT,__const": {
+          "bytes": 2827664,
+          "sha256": "3e6c9db984ae0f0979f0f4fb5b0600d652184b8439279820d270de045700f61d",
+          "vm_address": 4306454992
+        },
+        "__TEXT,__cstring": {
+          "bytes": 453543,
+          "sha256": "d72fcfdc7735acd28bf298813a4ce048b1281604c6bee646c99da88c3cec0b83",
+          "vm_address": 4305644944
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 348248,
+          "sha256": "6df2617255477b5f00951e49daa9ca0e0a2844b52ee21ade38ad61cb7e400d18",
+          "vm_address": 4306098488
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 360,
+          "sha256": "abbb8b957d29ba7f1e8fa07769fa15c4eaa32116673a1ccc6d8062262e6a21ab",
+          "vm_address": 4305644576
+        },
+        "__TEXT,__literals": {
+          "bytes": 8256,
+          "sha256": "c8a896b1cbdd3ed080b79cbce829bcd9088bbfad361d307c115d927c855064d7",
+          "vm_address": 4306446736
+        },
+        "__TEXT,__stubs": {
+          "bytes": 2496,
+          "sha256": "6c6ab2c0ea2fabbb27945e519a6f84aa5978d5ba53a2751900ba9d9453bb4977",
+          "vm_address": 4305642080
+        },
+        "__TEXT,__text": {
+          "bytes": 10669552,
+          "sha256": "cd33b1ebed7705411014667b9da05df8d0aa7ebbf6645dc962d19506e3b0eab2",
+          "vm_address": 4294972528
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 74968,
+          "sha256": "9d33ba0de33083feabc19bc3c1cceb0080be1ec395e7857665346fb34c0c8154",
+          "vm_address": 4309282656
+        }
+      },
+      "sha256": "2ee8485825a09864affa62976d5912dde6249c1b274ab75520d6a83f768312bf",
+      "uuid": "4c4c44d6-5555-3144-a13f-edb9648367e2"
+    },
+    "gui": {
+      "archive": "release/sugarchain-en-31.1.2-macos-x86_64.zip",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 148792,
+          "sha256": "8ec7ba4b27c4a2cbb5dbdd8a450408290b6397491892df8e563fb8c0fb1c127a",
+          "vm_address": 4330550208
+        },
+        "__DATA,__objc_classrefs": {
+          "bytes": 2128,
+          "sha256": "8aaf50db9346458c2abe9ed25752f1bca94f44b9575f47a56c7ea70e9fcda340",
+          "vm_address": 4330508288
+        },
+        "__DATA,__objc_const": {
+          "bytes": 26072,
+          "sha256": "e5f73c442315521d78027d67aae2e3918548d5a4858149a014f46fdf81f2149c",
+          "vm_address": 4330524080
+        },
+        "__DATA,__objc_data": {
+          "bytes": 2080,
+          "sha256": "35359e714d59d4efdd2677dcb9e7a82058aa41bb63515296a007f2f0e738c33e",
+          "vm_address": 4330699000
+        },
+        "__DATA,__objc_ivar": {
+          "bytes": 680,
+          "sha256": "a7022a1c615a731f1030ae78472a9cf333812d6443bdca485cd5a5fdc24c7bac",
+          "vm_address": 4330701248
+        },
+        "__DATA,__objc_protorefs": {
+          "bytes": 8,
+          "sha256": "294afbaad397245353407266bd1c9d543ca4cc809a906c6b0c082daa220a23e8",
+          "vm_address": 4330701928
+        },
+        "__DATA,__objc_selrefs": {
+          "bytes": 13664,
+          "sha256": "d47016eebbfb97347b64da9044c697c3c7cd97bd862029158e95069c94b83cbd",
+          "vm_address": 4330510416
+        },
+        "__DATA,__objc_superrefs": {
+          "bytes": 168,
+          "sha256": "17756fab7bf422644d0c8196804622618f0eda95de778ed010e66abb00cb5560",
+          "vm_address": 4330701080
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 264,
+          "sha256": "89a60e6cbcd2ebc4948c8cffe62350edb5e804d5ca20f6977fb0d7553bebffae",
+          "vm_address": 4330701936
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 7872,
+          "sha256": "8fa755a437b492382e377992c13ea55a7fc56c8f87c04a99721160be25e98689",
+          "vm_address": 4330497552
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 470848,
+          "sha256": "1fddfb94e30782501ecd0adbbe4517e695e72ca857b655f488e58fa34ce7ebfa",
+          "vm_address": 4330026704
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 9936,
+          "sha256": "0b109ae5e1c8ec3ca44d1f17bc3a1dbc427abba4048fc8c2cf3b69cef97b0938",
+          "vm_address": 4330016768
+        },
+        "__DATA_CONST,__objc_catlist": {
+          "bytes": 176,
+          "sha256": "041bfc06dae8d55f7112f70be06ac21461c345b624a7a89158a48a1ce3fb3be2",
+          "vm_address": 4330505424
+        },
+        "__DATA_CONST,__objc_classlist": {
+          "bytes": 208,
+          "sha256": "3f9941b6c99be930289bfecfefd539ac168187bfd8d8665a1956442eed0e79cf",
+          "vm_address": 4330505600
+        },
+        "__DATA_CONST,__objc_imageinfo": {
+          "bytes": 8,
+          "sha256": "94039884329d3732c577860f40d0dfdf883ff89dac332f87216e692c08892fa2",
+          "vm_address": 4330505920
+        },
+        "__DATA_CONST,__objc_nlcatlist": {
+          "bytes": 8,
+          "sha256": "0035dbc433f0117076d47ac04b3a1aacbaa2830c43b47e65601a41dab8dd4a7f",
+          "vm_address": 4330505912
+        },
+        "__DATA_CONST,__objc_protolist": {
+          "bytes": 104,
+          "sha256": "83b5892ba0dce6879400247b9ffe81c94a6daf5aae5bd95de68ef4a8fab41391",
+          "vm_address": 4330505808
+        },
+        "__TEXT,.qtmimedatabase": {
+          "bytes": 45095,
+          "sha256": "b2f1d5104614ea1391ded740326dc464fdb03c3b780b969b1cd0eb586f68edaa",
+          "vm_address": 4329775104
+        },
+        "__TEXT,__const": {
+          "bytes": 9987991,
+          "sha256": "2e439582166fe9382c224ae2d23f1ad82c62b941312f62b2a864cb1a8a9da0e4",
+          "vm_address": 4319767616
+        },
+        "__TEXT,__cstring": {
+          "bytes": 671528,
+          "sha256": "055b9c27d4a5b31c91d549240fa4f3b128f7f09add0b8a8437e3c6665691d6e6",
+          "vm_address": 4319072416
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 541900,
+          "sha256": "8204f39039ab0a416f55d31645ee49573f4334c518c0bb2d05422eaa2128f997",
+          "vm_address": 4318500624
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 664,
+          "sha256": "0a2ec224dc3f74e9e9a659e4e116a1437379ecab99b09b90dd317556ae4a3350",
+          "vm_address": 4318499960
+        },
+        "__TEXT,__literals": {
+          "bytes": 23656,
+          "sha256": "93f92283a1b1baf9a9cd1f76a308b47312494b1c3b967523cdfe1fe85299a543",
+          "vm_address": 4319743952
+        },
+        "__TEXT,__objc_methname": {
+          "bytes": 29881,
+          "sha256": "4242fd097c803757d271adab70fd8da50c90c410b8bfe291197e2672f8554080",
+          "vm_address": 4319042524
+        },
+        "__TEXT,__stubs": {
+          "bytes": 5448,
+          "sha256": "0a261a3d1b8f56b58fb8b39a047e48c5aa1cfd464a42e4f1a6fc3cf5a1353dcd",
+          "vm_address": 4318494512
+        },
+        "__TEXT,__text": {
+          "bytes": 23501760,
+          "sha256": "3ece44a74234c2a6e6b61d2a1d479db097ceadff477baf82b01d719ef26209fd",
+          "vm_address": 4294992752
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 194656,
+          "sha256": "d4f7a9ca9be4f4053f52718a3d3bb7e304585fba772d106c1a8d9a7dadaf15f3",
+          "vm_address": 4329820200
+        },
+        "__TEXT,__ustring": {
+          "bytes": 15888,
+          "sha256": "09e1c99a264a56ec532033761083c9b75e50e900f569226db9085497de0c5d3a",
+          "vm_address": 4329755616
+        }
+      },
+      "sha256": "15010da65a69a4a13bf8fbcffda58abacd80a0e094bf968c7c4cc992c177c622",
+      "uuid": "4c4c446d-5555-3144-a117-feca94e0443f"
+    },
+    "profile_gui": {
+      "file": "profile-unstripped/sugarchain-qt",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 148792,
+          "sha256": "8ec7ba4b27c4a2cbb5dbdd8a450408290b6397491892df8e563fb8c0fb1c127a",
+          "vm_address": 4330550208
+        },
+        "__DATA,__objc_classrefs": {
+          "bytes": 2128,
+          "sha256": "8aaf50db9346458c2abe9ed25752f1bca94f44b9575f47a56c7ea70e9fcda340",
+          "vm_address": 4330508288
+        },
+        "__DATA,__objc_const": {
+          "bytes": 26072,
+          "sha256": "e5f73c442315521d78027d67aae2e3918548d5a4858149a014f46fdf81f2149c",
+          "vm_address": 4330524080
+        },
+        "__DATA,__objc_data": {
+          "bytes": 2080,
+          "sha256": "35359e714d59d4efdd2677dcb9e7a82058aa41bb63515296a007f2f0e738c33e",
+          "vm_address": 4330699000
+        },
+        "__DATA,__objc_ivar": {
+          "bytes": 680,
+          "sha256": "a7022a1c615a731f1030ae78472a9cf333812d6443bdca485cd5a5fdc24c7bac",
+          "vm_address": 4330701248
+        },
+        "__DATA,__objc_protorefs": {
+          "bytes": 8,
+          "sha256": "294afbaad397245353407266bd1c9d543ca4cc809a906c6b0c082daa220a23e8",
+          "vm_address": 4330701928
+        },
+        "__DATA,__objc_selrefs": {
+          "bytes": 13664,
+          "sha256": "d47016eebbfb97347b64da9044c697c3c7cd97bd862029158e95069c94b83cbd",
+          "vm_address": 4330510416
+        },
+        "__DATA,__objc_superrefs": {
+          "bytes": 168,
+          "sha256": "17756fab7bf422644d0c8196804622618f0eda95de778ed010e66abb00cb5560",
+          "vm_address": 4330701080
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 264,
+          "sha256": "89a60e6cbcd2ebc4948c8cffe62350edb5e804d5ca20f6977fb0d7553bebffae",
+          "vm_address": 4330701936
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 7872,
+          "sha256": "8fa755a437b492382e377992c13ea55a7fc56c8f87c04a99721160be25e98689",
+          "vm_address": 4330497552
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 470848,
+          "sha256": "1fddfb94e30782501ecd0adbbe4517e695e72ca857b655f488e58fa34ce7ebfa",
+          "vm_address": 4330026704
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 9936,
+          "sha256": "0b109ae5e1c8ec3ca44d1f17bc3a1dbc427abba4048fc8c2cf3b69cef97b0938",
+          "vm_address": 4330016768
+        },
+        "__DATA_CONST,__objc_catlist": {
+          "bytes": 176,
+          "sha256": "041bfc06dae8d55f7112f70be06ac21461c345b624a7a89158a48a1ce3fb3be2",
+          "vm_address": 4330505424
+        },
+        "__DATA_CONST,__objc_classlist": {
+          "bytes": 208,
+          "sha256": "3f9941b6c99be930289bfecfefd539ac168187bfd8d8665a1956442eed0e79cf",
+          "vm_address": 4330505600
+        },
+        "__DATA_CONST,__objc_imageinfo": {
+          "bytes": 8,
+          "sha256": "94039884329d3732c577860f40d0dfdf883ff89dac332f87216e692c08892fa2",
+          "vm_address": 4330505920
+        },
+        "__DATA_CONST,__objc_nlcatlist": {
+          "bytes": 8,
+          "sha256": "0035dbc433f0117076d47ac04b3a1aacbaa2830c43b47e65601a41dab8dd4a7f",
+          "vm_address": 4330505912
+        },
+        "__DATA_CONST,__objc_protolist": {
+          "bytes": 104,
+          "sha256": "83b5892ba0dce6879400247b9ffe81c94a6daf5aae5bd95de68ef4a8fab41391",
+          "vm_address": 4330505808
+        },
+        "__TEXT,.qtmimedatabase": {
+          "bytes": 45095,
+          "sha256": "b2f1d5104614ea1391ded740326dc464fdb03c3b780b969b1cd0eb586f68edaa",
+          "vm_address": 4329775104
+        },
+        "__TEXT,__const": {
+          "bytes": 9987991,
+          "sha256": "2e439582166fe9382c224ae2d23f1ad82c62b941312f62b2a864cb1a8a9da0e4",
+          "vm_address": 4319767616
+        },
+        "__TEXT,__cstring": {
+          "bytes": 671528,
+          "sha256": "055b9c27d4a5b31c91d549240fa4f3b128f7f09add0b8a8437e3c6665691d6e6",
+          "vm_address": 4319072416
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 541900,
+          "sha256": "8204f39039ab0a416f55d31645ee49573f4334c518c0bb2d05422eaa2128f997",
+          "vm_address": 4318500624
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 664,
+          "sha256": "0a2ec224dc3f74e9e9a659e4e116a1437379ecab99b09b90dd317556ae4a3350",
+          "vm_address": 4318499960
+        },
+        "__TEXT,__literals": {
+          "bytes": 23656,
+          "sha256": "93f92283a1b1baf9a9cd1f76a308b47312494b1c3b967523cdfe1fe85299a543",
+          "vm_address": 4319743952
+        },
+        "__TEXT,__objc_methname": {
+          "bytes": 29881,
+          "sha256": "4242fd097c803757d271adab70fd8da50c90c410b8bfe291197e2672f8554080",
+          "vm_address": 4319042524
+        },
+        "__TEXT,__stubs": {
+          "bytes": 5448,
+          "sha256": "0a261a3d1b8f56b58fb8b39a047e48c5aa1cfd464a42e4f1a6fc3cf5a1353dcd",
+          "vm_address": 4318494512
+        },
+        "__TEXT,__text": {
+          "bytes": 23501760,
+          "sha256": "3ece44a74234c2a6e6b61d2a1d479db097ceadff477baf82b01d719ef26209fd",
+          "vm_address": 4294992752
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 194656,
+          "sha256": "d4f7a9ca9be4f4053f52718a3d3bb7e304585fba772d106c1a8d9a7dadaf15f3",
+          "vm_address": 4329820200
+        },
+        "__TEXT,__ustring": {
+          "bytes": 15888,
+          "sha256": "09e1c99a264a56ec532033761083c9b75e50e900f569226db9085497de0c5d3a",
+          "vm_address": 4329755616
+        }
+      },
+      "sha256": "c8800e924ffdd34fd71e74c77e0e064a824f6310c5e186937074d995315ac972",
+      "uuid": "4c4c446d-5555-3144-a117-feca94e0443f"
+    },
+    "tests": {
+      "file": "profile-unstripped/test_bitcoin",
+      "runtime_sections": {
+        "__DATA,__data": {
+          "bytes": 15944,
+          "sha256": "037d73398eaf9a3a47ccfe17c2659d31226461a03a605de74fb55c73c4b3bbcd",
+          "vm_address": 4325609472
+        },
+        "__DATA,__thread_vars": {
+          "bytes": 72,
+          "sha256": "affc24611f0e1dee1f359977259f4fe1d091c3626544afa38b864758e36d9b6b",
+          "vm_address": 4325625416
+        },
+        "__DATA_CONST,__cfstring": {
+          "bytes": 128,
+          "sha256": "1855d5aa2a9085f089053f32e434f03bc39bf98346de37e7b0e62c1ff42c3746",
+          "vm_address": 4325606304
+        },
+        "__DATA_CONST,__const": {
+          "bytes": 234080,
+          "sha256": "954be1f3fb6ca79a88c6b0c5e01ad18c688ce2139f0b24358b982e9da6dd1cee",
+          "vm_address": 4325372224
+        },
+        "__DATA_CONST,__got": {
+          "bytes": 4416,
+          "sha256": "a18233c021e858a891c044e816ed1c39483a6b2abc39dece83120c31648cb7b0",
+          "vm_address": 4325367808
+        },
+        "__TEXT,__const": {
+          "bytes": 4178608,
+          "sha256": "7f39dc69d2b7fe77ccf9654038ae9644511fc31b1a2d8e42021593739088de84",
+          "vm_address": 4320100496
+        },
+        "__TEXT,__cstring": {
+          "bytes": 1100283,
+          "sha256": "e52c7a14a36d230a567751bf94d5982d65bca5e4a5367b0c67282e742521a28e",
+          "vm_address": 4318986672
+        },
+        "__TEXT,__gcc_except_tab": {
+          "bytes": 973284,
+          "sha256": "9067f281232745f6c31f30ca231856f249f95647eb1ea8e32cce1b017825c0ff",
+          "vm_address": 4324279104
+        },
+        "__TEXT,__init_offsets": {
+          "bytes": 996,
+          "sha256": "883217bc6e0c61cb98b8fc204e4be482678d56b678d8aeb5497ac63c8a2c6c25",
+          "vm_address": 4318985664
+        },
+        "__TEXT,__literals": {
+          "bytes": 13524,
+          "sha256": "b60bb950b52039587ff7cfe7bdd4b844270aa8b283d69afccfc2ca85063fa75d",
+          "vm_address": 4320086960
+        },
+        "__TEXT,__stubs": {
+          "bytes": 2676,
+          "sha256": "0eec09251d1618e930581fe7f48b254a5786b001baee43ddf678c2d6f1f709de",
+          "vm_address": 4318982988
+        },
+        "__TEXT,__text": {
+          "bytes": 24010457,
+          "sha256": "1aaf1f52970adf2948e47df0d67e30ee9b2c67dc803fa21991f8026e6ce113b8",
+          "vm_address": 4294972528
+        },
+        "__TEXT,__unwind_info": {
+          "bytes": 114836,
+          "sha256": "922b3097bb7d21057678405d3e7626bf87dd075e0df6b9aa9d84946d8d24468f",
+          "vm_address": 4325252388
+        }
+      },
+      "sha256": "6871a2e5bd11dce17efe7ad1c9883a8febc083641dee4d84d628ceeca361809e",
+      "uuid": "4c4c44ae-5555-3144-a1bc-c4f8eda05d14"
+    }
+  },
+  "schema": 1,
+  "scored_policy": "Exact shipping bytes; no recompilation or resigning",
+  "source": "7e06690dbb717508324870a80b7272f565aa4aff",
+  "tree": "0cdea54941b162d86ce93577fc61535aa74a62d4"
+}
