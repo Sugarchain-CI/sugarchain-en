@@ -31,6 +31,10 @@ struct BlockManagerOpts {
     bool fast_startup{false};
     /** Shared semantics-preserving algorithms, independent of disk PoW trust. */
     bool startup_optimizations{true};
+#if defined(WIN32) || defined(__APPLE__)
+    /** Retain block/undo handles between operations; the C API releases them. */
+    bool keep_block_files_open{true};
+#endif
     const fs::path blocks_dir;
     Notifications& notifications;
     DBParams block_tree_db_params;
