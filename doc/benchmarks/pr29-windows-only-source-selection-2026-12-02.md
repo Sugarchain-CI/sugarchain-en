@@ -16,7 +16,7 @@ The original S source and its closeout report remain in history. No historical t
 - Retained UCRT measured source: `d02fb439371bcbafd957e8bc4426dc1bfc24fae4`.
 - Retained MSVCRT measured source: `4972fa975359436dae815a7214fc6a4eb66c0859`.
 
-The runtime/build/test diff contains seven files. Release notes and narrowly scoped CI routing/compatibility changes are reviewed separately. The corrective commit is appended to existing PR history; earlier experimental commits remain recoverable.
+The selected Windows functional change set contains seven files. Necessary include-only dependency hygiene, functional-test permissions, release notes, and CI routing/compatibility changes are reviewed separately. The corrective commit is appended to existing PR history; earlier experimental commits remain recoverable.
 
 ## Verification requirements
 
@@ -31,3 +31,11 @@ Fc uses startup-to-IBD timing. The quoted later S admission values use startup-t
 ## Release revision
 
 The next intended release revision is `v31.1.2-en.13`, following `v31.1.2-en.12`. The numeric core/package version remains `31.1.2`. The tag must identify the actual main commit that passed final CI; release payloads may not be relabeled from an older source.
+
+## Integrated CI repair scope
+
+The first complete candidate run identified a missing executable bit on the shared-IBD functional test, six files with unused or platform-only direct includes, and a registry HTTP 429 download failure before fuzz compilation.
+
+The executable bit is corrected. Include-only edits preserve members, signatures, runtime statements, and the exact Windows Yespower bridge; 26 actual-toolchain syntax checks and five platform bridge comparisons passed. Registry download retries are bounded and retain every attempt; 16 offline cases and the actual failed log classifier passed. None of these focused checks substitutes for the required complete final CI run.
+
+The original failed run and all logs remain preserved. Full CI must qualify the final corrected source before merge; actual merged-main CI must qualify the release source independently.
