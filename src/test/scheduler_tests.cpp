@@ -65,6 +65,41 @@ struct SchedulerWaiterTestAccess {
 };
 #endif
 
+#if defined(__APPLE__) && defined(__x86_64__)
+struct ValidationSemaphoreTestAccess {
+    static bool WaitForSleeping(ValidationTaskRunner& runner)
+    {
+        const auto deadline{std::chrono::steady_clock::now() + 5s};
+        do {
+            if (WITH_LOCK(runner.m_mutex, return runner.m_sleeping)) return true;
+            std::this_thread::yield();
+        } while (std::chrono::steady_clock::now() < deadline);
+        return false;
+    }
+    static bool WaitForCapacityWaiters(ValidationTaskRunner& runner, size_t count)
+    {
+        const auto deadline{std::chrono::steady_clock::now() + 5s};
+        do {
+            if (WITH_LOCK(runner.m_mutex, return runner.m_capacity_waiters >= count)) return true;
+            std::this_thread::yield();
+        } while (std::chrono::steady_clock::now() < deadline);
+        return false;
+    }
+    static bool QueueMutexAvailable(ValidationTaskRunner& runner)
+    {
+        bool available{false};
+        // Probe from another thread: recursive mutex ownership must not make
+        // a callback running under the queue lock appear to be safe.
+        std::thread probe{[&] {
+            TRY_LOCK(runner.m_mutex, lock);
+            available = bool(lock);
+        }};
+        probe.join();
+        return available;
+    }
+};
+#endif
+
 BOOST_AUTO_TEST_SUITE(scheduler_tests)
 
 #if defined(__APPLE__) && defined(__x86_64__)
@@ -511,7 +546,7 @@ BOOST_AUTO_TEST_CASE(scheduler_due_tasks_respect_immediate_shutdown)
 }
 #endif
 
-#if defined(__APPLE__) && defined(__aarch64__)
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
 BOOST_AUTO_TEST_CASE(validation_worker_capacity_and_shutdown)
 {
     ValidationTaskRunner runner;
@@ -557,6 +592,150 @@ BOOST_AUTO_TEST_CASE(validation_worker_capacity_and_shutdown)
     BOOST_CHECK(worker_id != std::this_thread::get_id());
     BOOST_CHECK(draining_id == std::this_thread::get_id());
     BOOST_CHECK_EQUAL_COLLECTIONS(order.begin(), order.end(), expected.begin(), expected.end());
+    BOOST_CHECK_EQUAL(runner.size(), 0U);
+}
+#endif
+
+#if defined(__APPLE__) && defined(__x86_64__)
+BOOST_AUTO_TEST_CASE(validation_semaphore_idle_bursts_and_reentrant_fifo)
+{
+    ValidationTaskRunner runner;
+    const bool initially_sleeping{ValidationSemaphoreTestAccess::WaitForSleeping(runner)};
+    std::vector<int> order;
+    bool callback_outside_mutex{false};
+    std::promise<void> started, release_first, drained, second_done;
+    auto entered{started.get_future()};
+    auto release{release_first.get_future()};
+    auto done{drained.get_future()};
+    auto second{second_done.get_future()};
+    runner.insert([&] {
+        callback_outside_mutex = ValidationSemaphoreTestAccess::QueueMutexAvailable(runner);
+        order.push_back(0);
+        started.set_value();
+        release.wait();
+        if (callback_outside_mutex) {
+            runner.insert([&] { order.push_back(32); drained.set_value(); });
+        }
+    });
+    const auto entered_status{entered.wait_for(5s)};
+    for (int i{1}; i < 32; ++i) runner.insert([&, i] { order.push_back(i); });
+    release_first.set_value();
+    const auto done_status{done.wait_for(5s)};
+    const bool sleeping_again{ValidationSemaphoreTestAccess::WaitForSleeping(runner)};
+    runner.insert([&] { order.push_back(33); second_done.set_value(); });
+    const auto second_status{second.wait_for(5s)};
+    runner.stop();
+    runner.flush();
+    std::vector<int> expected;
+    for (int i{0}; i < 34; ++i) expected.push_back(i);
+    BOOST_CHECK(initially_sleeping);
+    BOOST_CHECK(entered_status == std::future_status::ready);
+    BOOST_CHECK(callback_outside_mutex);
+    BOOST_CHECK(done_status == std::future_status::ready);
+    BOOST_CHECK(sleeping_again);
+    BOOST_CHECK(second_status == std::future_status::ready);
+    BOOST_CHECK(order == expected);
+    BOOST_CHECK_EQUAL(runner.size(), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(validation_semaphore_multiproducer_backpressure)
+{
+    ValidationTaskRunner runner;
+    std::promise<void> blocked, release_first;
+    auto entered{blocked.get_future()};
+    auto release{release_first.get_future()};
+    runner.insert([&] { blocked.set_value(); release.wait(); });
+    const auto entered_status{entered.wait_for(5s)};
+    std::array<std::vector<int>, 2> orders;
+    std::array<std::promise<void>, 2> produced;
+    auto first_done{produced[0].get_future()};
+    auto second_done{produced[1].get_future()};
+    auto produce = [&](size_t producer) {
+        for (int i{0}; i < 24; ++i) {
+            runner.insert([&, producer, i] { orders[producer].push_back(i); });
+            runner.waitForPendingAtMost(10);
+        }
+        produced[producer].set_value();
+    };
+    std::thread first{produce, 0};
+    std::thread second{produce, 1};
+    const bool capacity_waiters{ValidationSemaphoreTestAccess::WaitForCapacityWaiters(runner, 2)};
+    release_first.set_value();
+    const auto first_status{first_done.wait_for(5s)};
+    const auto second_status{second_done.wait_for(5s)};
+    // Stop also releases capacity predicates on a failure path, before joins.
+    runner.stop();
+    first.join();
+    second.join();
+    runner.flush();
+    std::vector<int> expected;
+    for (int i{0}; i < 24; ++i) expected.push_back(i);
+    BOOST_CHECK(entered_status == std::future_status::ready);
+    BOOST_CHECK(capacity_waiters);
+    BOOST_CHECK(first_status == std::future_status::ready);
+    BOOST_CHECK(second_status == std::future_status::ready);
+    BOOST_CHECK(orders[0] == expected);
+    BOOST_CHECK(orders[1] == expected);
+    BOOST_CHECK_EQUAL(runner.size(), 0U);
+}
+
+BOOST_AUTO_TEST_CASE(validation_semaphore_idle_stop_and_flush)
+{
+    for (int iteration{0}; iteration < 8; ++iteration) {
+        ValidationTaskRunner runner;
+        const bool sleeping{ValidationSemaphoreTestAccess::WaitForSleeping(runner)};
+        runner.stop();
+        runner.stop();
+        runner.stop();
+        std::vector<int> order;
+        runner.insert([&] { order.push_back(1); runner.insert([&] { order.push_back(3); }); });
+        runner.insert([&] { order.push_back(2); });
+        BOOST_CHECK_EQUAL(runner.size(), 2U);
+        runner.flush();
+        const std::vector<int> expected{1, 2, 3};
+        BOOST_CHECK(sleeping);
+        BOOST_CHECK(order == expected);
+        BOOST_CHECK_EQUAL(runner.size(), 0U);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(validation_semaphore_flush_exception_and_target_lifetime)
+{
+    ValidationTaskRunner runner;
+    runner.stop();
+    std::vector<int> order;
+    bool execution_outside{false};
+    bool destruction_outside{false};
+    struct Target {
+        ValidationTaskRunner& runner;
+        std::vector<int>& order;
+        bool& execution_outside;
+        bool& destruction_outside;
+        Target(ValidationTaskRunner& r, std::vector<int>& o, bool& e, bool& d)
+            : runner{r}, order{o}, execution_outside{e}, destruction_outside{d} {}
+        void operator()()
+        {
+            execution_outside = ValidationSemaphoreTestAccess::QueueMutexAvailable(runner);
+            order.push_back(1);
+            throw std::runtime_error{"validation flush"};
+        }
+        ~Target()
+        {
+            destruction_outside = ValidationSemaphoreTestAccess::QueueMutexAvailable(runner);
+            if (destruction_outside) runner.insert([&order = order] { order.push_back(3); });
+        }
+    };
+    auto target{std::make_shared<Target>(runner, order, execution_outside, destruction_outside)};
+    runner.insert([target] { (*target)(); });
+    target.reset();
+    runner.insert([&] { order.push_back(2); });
+    BOOST_CHECK_THROW(runner.flush(), std::runtime_error);
+    BOOST_CHECK(execution_outside);
+    BOOST_CHECK(destruction_outside);
+    BOOST_CHECK_EQUAL(runner.size(), 2U);
+    BOOST_CHECK_NO_THROW(runner.flush());
+    const std::vector<int> expected{1, 2, 3};
+    BOOST_CHECK(order == expected);
     BOOST_CHECK_EQUAL(runner.size(), 0U);
 }
 #endif

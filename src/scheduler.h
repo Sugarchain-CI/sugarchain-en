@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <semaphore>
 #endif
 #include <functional>
 #include <list>
@@ -227,17 +228,32 @@ public:
 #endif
 };
 
-#if defined(__APPLE__) && defined(__aarch64__)
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
 /** A single background worker for the ordered validation callback queue. */
 class ValidationTaskRunner final : public util::TaskRunnerInterface
 {
     Mutex m_mutex;
+#if defined(__APPLE__) && defined(__x86_64__)
+    friend struct ValidationSemaphoreTestAccess;
+    std::binary_semaphore m_available{0};
+#else
     std::condition_variable m_available;
+#endif
     std::condition_variable m_capacity;
     size_t m_capacity_waiters GUARDED_BY(m_mutex){0};
     size_t m_capacity_wait_limit GUARDED_BY(m_mutex){0};
+#if defined(__APPLE__) && defined(__x86_64__)
+    // Retain the Intel callback queue's amortized allocation strategy.
+    std::deque<std::function<void()>> m_pending GUARDED_BY(m_mutex);
+#else
     std::list<std::function<void()>> m_pending GUARDED_BY(m_mutex);
+#endif
     bool m_stopped GUARDED_BY(m_mutex){false};
+#if defined(__APPLE__) && defined(__x86_64__)
+    //! The worker is committed to one acquire; producers release at most once.
+    bool m_sleeping GUARDED_BY(m_mutex){false};
+    // Last: the worker may access every field as soon as construction starts it.
+#endif
     std::thread m_worker;
 
     void Run(bool drain) EXCLUSIVE_LOCKS_REQUIRED(!m_mutex);

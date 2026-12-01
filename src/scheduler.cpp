@@ -12,6 +12,7 @@
 #include <functional>
 #if defined(__APPLE__) && defined(__x86_64__)
 #include <immintrin.h>
+#include <util/threadnames.h>
 #endif
 #include <utility>
 
@@ -391,8 +392,15 @@ bool SerialTaskRunner::waitForPendingAtMost(size_t limit)
 }
 #endif
 
-#if defined(__APPLE__) && defined(__aarch64__)
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+#if defined(__APPLE__) && defined(__x86_64__)
+ValidationTaskRunner::ValidationTaskRunner() : m_worker{[this] {
+    util::ThreadSetInternalName("validation");
+    Run(/*drain=*/false);
+}} {}
+#else
 ValidationTaskRunner::ValidationTaskRunner() : m_worker{[this] { Run(/*drain=*/false); }} {}
+#endif
 
 ValidationTaskRunner::~ValidationTaskRunner()
 {
@@ -405,7 +413,18 @@ void ValidationTaskRunner::Run(bool drain)
     while (drain || !m_stopped) {
         if (m_pending.empty()) {
             if (drain) return;
+#if defined(__APPLE__) && defined(__x86_64__)
+            m_sleeping = true;
+            {
+                // A producer can release before acquire starts: the permit
+                // persists, without requiring it to resume a deferred notify.
+                REVERSE_LOCK(lock, m_mutex);
+                m_available.acquire();
+            }
+            m_sleeping = false;
+#else
             m_available.wait(lock);
+#endif
             continue;
         }
 
@@ -424,6 +443,16 @@ void ValidationTaskRunner::Run(bool drain)
 
 void ValidationTaskRunner::insert(std::function<void()> func)
 {
+#if defined(__APPLE__) && defined(__x86_64__)
+    LOCK(m_mutex);
+    m_pending.emplace_back(std::move(func));
+    if (!m_stopped && m_sleeping) {
+        m_sleeping = false;
+        // Actual release stays inside the predicate lock. Later producers
+        // cannot depend on a preempted producer completing a promised wake.
+        m_available.release();
+    }
+#else
     bool wake;
     {
         LOCK(m_mutex);
@@ -431,6 +460,7 @@ void ValidationTaskRunner::insert(std::function<void()> func)
         m_pending.emplace_back(std::move(func));
     }
     if (wake) m_available.notify_one();
+#endif
 }
 
 void ValidationTaskRunner::stop()
@@ -438,8 +468,16 @@ void ValidationTaskRunner::stop()
     {
         LOCK(m_mutex);
         m_stopped = true;
+#if defined(__APPLE__) && defined(__x86_64__)
+        if (m_sleeping) {
+            m_sleeping = false;
+            m_available.release();
+        }
+#endif
     }
+#if !defined(__APPLE__) || !defined(__x86_64__)
     m_available.notify_one();
+#endif
     m_capacity.notify_all();
     if (m_worker.joinable()) m_worker.join();
 }
