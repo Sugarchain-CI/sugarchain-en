@@ -164,13 +164,10 @@ jobs:
     name: ${{ matrix.job-name }}
     # Use any image to support the xcode-select below, but hardcode version to avoid silent upgrades (and breaks).
     # See: https://github.com/actions/runner-images#available-images.
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
 
-    # When a contributor maintains a fork of the repo, any pull request they make
-    # to their own fork, or to the main repository, will trigger two CI runs:
-    # one for the branch push and one for the pull request.
-    # This can be avoided by setting SKIP_BRANCH_PUSH=true as a custom env variable
-    # in Github repository settings.
+    # Run heavy checks in the CI organization only. Main pushes always run the
+    # complete matrix; unrelated branch pushes do not trigger this workflow.
     if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
     timeout-minutes: 120
@@ -178,14 +175,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job-type: [standard, fuzz]
         include:
-          - job-type: standard
+          - arch: arm64
+            runner: macos-15
+            llvm-formula: llvm@20
+            experimental-flags: ''
+            job-type: standard
             file-env: './ci/test/00_setup_env_mac_native.sh'
-            job-name: 'macOS native'
-          - job-type: fuzz
+            job-name: 'macOS native Apple Silicon, CLI and Qt'
+          - arch: arm64
+            runner: macos-15
+            llvm-formula: llvm@20
+            experimental-flags: ''
+            job-type: fuzz
             file-env: './ci/test/00_setup_env_mac_native_fuzz.sh'
-            job-name: 'macOS native, fuzz'
+            job-name: 'macOS native Apple Silicon, fuzz'
+          - arch: x86_64
+            runner: macos-15-intel
+            llvm-formula: llvm@18
+            experimental-flags: -fexperimental-library
+            job-type: standard
+            file-env: './ci/test/00_setup_env_mac_native.sh'
+            job-name: 'macOS native Intel, CLI and Qt'
+          - arch: x86_64
+            runner: macos-15-intel
+            llvm-formula: llvm@18
+            experimental-flags: -fexperimental-library
+            job-type: fuzz
+            file-env: './ci/test/00_setup_env_mac_native_fuzz.sh'
+            job-name: 'macOS native Intel, fuzz'
 
     env:
       DANGER_RUN_CI_ON_HOST: 1
@@ -201,14 +219,12 @@ jobs:
           # Ensure the latest merged pull request state is used, even on re-runs.
           ref: &CHECKOUT_REF_TMPL ${{ github.event_name == 'pull_request' && github.ref || '' }}
 
-      - name: Clang version
+      - name: Select native macOS SDK
         run: |
-          # Use the latest Xcode supported by the version of macOS denoted in
-          # doc/release-notes-empty-template.md and providing at least the
-          # minimum clang version denoted in doc/dependencies.md.
-          # See: https://developer.apple.com/documentation/xcode-release-notes/xcode-16_2-release-notes
-          sudo xcode-select --switch /Applications/Xcode_16.2.app
-          clang --version
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          sudo xcode-select --switch /Applications/Xcode_16.4.app
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
 
       - name: Install Homebrew packages
         env:
@@ -217,6 +233,53 @@ jobs:
           # A workaround for "The `brew link` step did not complete successfully" error.
           brew install --quiet python@3 || brew link --overwrite python@3
           brew install --quiet coreutils ninja pkgconf ccache boost libevent zeromq qt@6 qrencode capnp
+          if [[ "${{ matrix.arch }}" == arm64 ]]; then
+            brew install --quiet llvm@20
+          else
+            # The Intel image supplies LLVM 18. Never build LLVM from source here.
+            test -x "$(brew --prefix llvm@18)/bin/clang++"
+          fi
+
+      - name: Configure C++20 compiler and runtime
+        run: |
+          # libc++ 20 provides non-experimental stop_token and jthread support.
+          # Intel's preinstalled libc++ 18 provides it with -fexperimental-library.
+          # Keep headers and runtime from the same Homebrew LLVM installation.
+          llvm_prefix=$(brew --prefix "${{ matrix.llvm-formula }}")
+          native_sdk=$(xcrun --sdk macosx --show-sdk-path)
+          test -x "${llvm_prefix}/bin/clang++"
+          test -d "${llvm_prefix}/include/c++/v1"
+          test -f "${llvm_prefix}/lib/c++/libc++.1.dylib"
+          {
+            echo "CC=${llvm_prefix}/bin/clang"
+            echo "CXX=${llvm_prefix}/bin/clang++"
+            echo "OBJCXX=${llvm_prefix}/bin/clang++"
+            echo "SDKROOT=${native_sdk}"
+            echo "CXXFLAGS=-stdlib=libc++ -nostdinc++ -isystem${llvm_prefix}/include/c++/v1 ${{ matrix.experimental-flags }}"
+            echo "OBJCXXFLAGS=-stdlib=libc++ -nostdinc++ -isystem${llvm_prefix}/include/c++/v1 ${{ matrix.experimental-flags }}"
+            echo "LDFLAGS=-L${llvm_prefix}/lib/c++ -Wl,-rpath,${llvm_prefix}/lib/c++"
+          } >> "$GITHUB_ENV"
+          echo "${llvm_prefix}/bin" >> "$GITHUB_PATH"
+          "${llvm_prefix}/bin/clang++" --version
+          cat > "${RUNNER_TEMP}/native-jthread.cpp" <<'CPP'
+          #include <stop_token>
+          #include <thread>
+          #if !defined(__cpp_lib_jthread) || __cpp_lib_jthread < 201911L
+          #error A complete C++20 joining-thread implementation is required
+          #endif
+          int main()
+          {
+              std::jthread worker{[](std::stop_token) {}};
+              worker.request_stop();
+              worker.join();
+          }
+          CPP
+          "${llvm_prefix}/bin/clang++" -std=c++20 -stdlib=libc++ ${{ matrix.experimental-flags }} -nostdinc++ \
+            -isystem "${llvm_prefix}/include/c++/v1" -isysroot "$native_sdk" \
+            "${RUNNER_TEMP}/native-jthread.cpp" -L"${llvm_prefix}/lib/c++" \
+            -Wl,-rpath,"${llvm_prefix}/lib/c++" -o "${RUNNER_TEMP}/native-jthread"
+          otool -L "${RUNNER_TEMP}/native-jthread"
+          "${RUNNER_TEMP}/native-jthread"
 
       - name: Set Ccache directory
         run: echo "CCACHE_DIR=${RUNNER_TEMP}/ccache_dir" >> "$GITHUB_ENV"
@@ -226,8 +289,8 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ github.job }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
-          restore-keys: ${{ github.job }}-${{ matrix.job-type }}-ccache-
+          key: ${{ github.job }}-${{ matrix.arch }}-${{ matrix.llvm-formula }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
+          restore-keys: ${{ github.job }}-${{ matrix.arch }}-${{ matrix.llvm-formula }}-${{ matrix.job-type }}-ccache-
 
       - name: Create git archive
         run: |
@@ -238,9 +301,16 @@ jobs:
       - name: CI script
         run: |
           cd repo_archive
-          ./ci/test_run_all.sh
+          # Native profiles set their own executable link flags. Append matching
+          # libc++ flags after sourcing them, preserving the original tests.
+          cat > "${RUNNER_TEMP}/native-ci-env.sh" <<'ENV'
+          source "${SUGARCHAIN_MAC_ENV}"
+          export OBJCXXFLAGS="${CXXFLAGS}"
+          export BITCOIN_CONFIG="${BITCOIN_CONFIG} -DCMAKE_CXX_FLAGS='${CXXFLAGS}' -DCMAKE_OBJCXX_FLAGS='${OBJCXXFLAGS}' -DCMAKE_EXE_LINKER_FLAGS='${LDFLAGS} -Wl,-stack_size -Wl,0x80000' -DCMAKE_SHARED_LINKER_FLAGS='${LDFLAGS}' -DCMAKE_MODULE_LINKER_FLAGS='${LDFLAGS}'"
+          ENV
+          FILE_ENV="${RUNNER_TEMP}/native-ci-env.sh" ./ci/test_run_all.sh
         env:
-          FILE_ENV: ${{ matrix.file-env }}
+          SUGARCHAIN_MAC_ENV: ${{ matrix.file-env }}
 
       - name: Save Ccache cache
         uses: actions/cache/save@v5
@@ -248,7 +318,7 @@ jobs:
         with:
           path: ${{ env.CCACHE_DIR }}
           # https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
-          key: ${{ github.job }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
+          key: ${{ github.job }}-${{ matrix.arch }}-${{ matrix.llvm-formula }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
 
   windows-native-dll:
     name: ${{ matrix.job-name }}
