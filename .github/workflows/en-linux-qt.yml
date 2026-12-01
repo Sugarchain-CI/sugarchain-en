@@ -2,9 +2,8 @@ name: En Linux Qt
 
 on:
   pull_request:
-    branches: [en]
   push:
-    branches: [en]
+    branches: [main]
     tags-ignore: ['**']
   workflow_dispatch:
 
@@ -21,6 +20,7 @@ defaults:
 
 jobs:
   linux-qt:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     name: Linux GUI, wallet and IPC
     runs-on: ubuntu-24.04
     timeout-minutes: 60

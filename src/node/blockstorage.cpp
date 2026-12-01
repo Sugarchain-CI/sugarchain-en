@@ -31,7 +31,9 @@
 #include <util/check.h>
 #include <util/expected.h>
 #include <util/fs.h>
+#if defined(__APPLE__) && defined(__x86_64__)
 #include <util/fs_helpers.h>
+#endif
 #include <util/log.h>
 #include <util/obfuscation.h>
 #include <util/overflow.h>
