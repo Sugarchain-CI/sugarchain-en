@@ -2,6 +2,7 @@
 """Measure stock En.8 Regtest 100,000 synchronization with debug disabled at launch."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import http.client
 import importlib.util
@@ -32,6 +33,36 @@ def write_json(path, document):
     stage.replace(path)
 
 
+# Exact local dependencies of this relocated diagnostic entrypoint. The accepted
+# comparison entrypoint remains byte-identical in frozen/.
+TRUSTED_LOCAL_IMPORTS = {'frozen/resource_metrics.py': 'e4f2e41ec321303f0ddefcef9eac5f1277afc34ca70cfc5d573e55008b726814', 'frozen/resource_macos.py': '35978058c6ce4bb9c4a4ef838d36c39dce7eeec71d2709d0a08748722cd9e643', 'frozen/resource_linux.py': '26a40740e4c927e1cc210fda5887b32eecf2a4f881869915fada52858b12b23a', 'frozen/resource_windows.py': '8b1e4d457b36ef0893776f4624fafa4f3b20a08c58fff3f46834c1b250203d6d', 'profile-owned-L-5s.py': '6cc0f5e9a6c77c8be9c7a5c80b4aba55634d364a10b2c399a337d71d63559913', 'notify_start_fd.py': 'b8c199b6e0ad4622a254f731b0ab5a5050a2989230ec315ed683edd686e0266f'}
+
+
+@contextmanager
+def trusted_local_imports():
+    root = Path(__file__).resolve().parent.parent
+    for relative, pin in TRUSTED_LOCAL_IMPORTS.items():
+        target = root / relative
+        require(target.is_file() and not target.is_symlink() and target.resolve() == target,
+                "Untrusted local dependency path")
+        require(hashlib.sha256(target.read_bytes()).hexdigest() == pin, "Local dependency SHA-256 differs")
+    expected = {Path(n).stem: (root / n) for n in TRUSTED_LOCAL_IMPORTS}
+    for name, target in expected.items():
+        loaded = sys.modules.get(name)
+        require(loaded is None or Path(getattr(loaded, "__file__", "")).resolve() == target,
+                "Conflicting preloaded local dependency origin")
+    previous = list(sys.path)
+    try:
+        sys.path[:] = [str(root / "frozen"), str(root), *previous]
+        yield
+        for name, target in expected.items():
+            loaded = sys.modules.get(name)
+            require(loaded is None or Path(getattr(loaded, "__file__", "")).resolve() == target,
+                    "Loaded local dependency has an untrusted origin")
+    finally:
+        sys.path[:] = previous
+
+
 def load_module(path, name, digest=None):
     path = path.resolve(strict=True)
     if digest:
@@ -40,7 +71,13 @@ def load_module(path, name, digest=None):
     spec = importlib.util.spec_from_file_location(name, path)
     require(spec is not None and spec.loader is not None, f"Cannot load module {path}")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    if name in ("resource_metrics", "native_scoped_profiler"):
+        expected = Path(__file__).resolve().parent.parent / ("frozen/resource_metrics.py" if name == "resource_metrics" else "profile-owned-L-5s.py")
+        require(path == expected, "Only the pinned local resource/profiler module is admitted")
+        with trusted_local_imports():
+            spec.loader.exec_module(module)
+    else:
+        spec.loader.exec_module(module)
     return module
 
 

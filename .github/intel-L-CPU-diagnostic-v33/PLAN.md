@@ -1,4 +1,4 @@
-# Owned Intel GUI CPU diagnostic v32
+# Owned Intel GUI CPU diagnostic v33
 
 This is one unscored observation of unchanged source `979a1e40c9318ce0066c25b06e573829137fd316` and the exact shipping GUI. No calibration, hardware model, comparison cohort, index, or performance acceptance runs.
 
@@ -9,3 +9,5 @@ Before receiver launch, one same-process native preflight uses a separate fresh 
 The recorder starts at attach and requests five seconds. Its completion watchdog remains 120 seconds, finish join 125 seconds, exports 30 seconds each, and the independent one-second recorder observation retains its 16-second cap. The actual delivery deadline is 114 seconds to reserve nominal recording/release time within the existing completion budget. Delivery itself is neither a timestamp nor proof of remaining recording time. The full-header hook only records a phase marker. Actual trace/IBD clock overlap must be qualified after collection; no overlap means no IBD CPU-hotspot claim.
 
 Raw trace, samples, XML, notification names, process details, command output, and errors stay private and enter the existing capped CMS envelope. Public output contains only bounded ciphertext frames and safe integrity/status fields. Existing actual HOME is preserved; minimal environment applies to the complete adapter and descendants. No security, simulator, service, environment, product, or system setting is changed.
+
+L33 repairs the relocated diagnostic adapter import bootstrap only. Six exact local dependency hashes and qualified origins are checked before temporary path admission; prior path contents are restored on success/error. Failed L32 remains preserved with zero cases and no native FD qualification. No gate, product, profile, window, model or environment change is included.
