@@ -72,9 +72,11 @@
 #include <utility>
 
 #ifdef __APPLE__
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
-#if defined(WIN32) && (defined(__x86_64__) || defined(_M_X64))
+#ifdef WIN32
+#include <cstring>
 #include <io.h>
 #include <windows.h>
 #endif
@@ -511,6 +513,32 @@ std::string CBlockFileInfo::ToString() const
 } // namespace kernel
 
 namespace node {
+
+#if defined(WIN32) || defined(__APPLE__)
+namespace {
+bool CachedBlockFileMatchesPath(std::FILE* file, const fs::path& path)
+{
+#ifdef WIN32
+    const int descriptor{::_fileno(file)};
+    const HANDLE cached{descriptor >= 0 ? reinterpret_cast<HANDLE>(::_get_osfhandle(descriptor)) : INVALID_HANDLE_VALUE};
+    if (cached == INVALID_HANDLE_VALUE) return false;
+    const HANDLE current{::CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+    if (current == INVALID_HANDLE_VALUE) return false;
+    FILE_ID_INFO cached_id{}, current_id{};
+    const bool success{::GetFileInformationByHandleEx(cached, FileIdInfo, &cached_id, sizeof(cached_id)) &&
+        ::GetFileInformationByHandleEx(current, FileIdInfo, &current_id, sizeof(current_id))};
+    ::CloseHandle(current);
+    return success && cached_id.VolumeSerialNumber == current_id.VolumeSerialNumber &&
+        std::memcmp(cached_id.FileId.Identifier, current_id.FileId.Identifier, sizeof(cached_id.FileId.Identifier)) == 0;
+#else
+    struct stat cached{}, current{};
+    return ::fstat(::fileno(file), &cached) == 0 && ::stat(path.c_str(), &current) == 0 &&
+        cached.st_dev == current.st_dev && cached.st_ino == current.st_ino;
+#endif
+}
+} // namespace
+#endif
 
 bool CBlockIndexWorkComparator::operator()(const CBlockIndex* pa, const CBlockIndex* pb) const
 {
@@ -1425,6 +1453,9 @@ AutoFile BlockManager::WriteFileCache::Open(const FlatFileSeq& sequence, const F
         return AutoFile{nullptr};
     }
 #endif
+    if (m_file && pos.nFile == m_file_num && !CachedBlockFileMatchesPath(m_file, sequence.FileName(pos))) {
+        if (!Close()) return AutoFile{nullptr};
+    }
     if (m_file && pos.nFile == m_file_num) {
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
         // Reuse the current writer position when appending contiguously.
@@ -1884,6 +1915,8 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlock(const FlatFilePos& p
     }
 #if defined(WIN32) && (defined(__x86_64__) || defined(_M_X64))
     LOCK(cs_LastBlockFile);
+    if (m_block_read_stream && m_block_read_stream_num == pos.nFile &&
+        !CachedBlockFileMatchesPath(m_block_read_stream.get(), m_block_file_seq.FileName(pos))) CloseBlockReadStream();
     if (!m_block_read_stream || m_block_read_stream_num != pos.nFile) {
         CloseBlockReadStream();
         m_block_read_stream.reset(m_block_file_seq.Open({pos.nFile, 0}, /*read_only=*/true));
@@ -1919,6 +1952,8 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlockImpl(const FlatFilePo
             return util::Unexpected{ReadRawError::IO};
         }
 #endif
+        if (m_block_read_file && m_block_read_file_num == pos.nFile &&
+            !CachedBlockFileMatchesPath(m_block_read_file.get(), m_block_file_seq.FileName(pos))) m_block_read_file.reset();
         if (!m_block_read_file || m_block_read_file_num != pos.nFile) {
             auto* opened{m_block_file_seq.Open({pos.nFile, 0}, /*read_only=*/true)};
             if (!opened) {

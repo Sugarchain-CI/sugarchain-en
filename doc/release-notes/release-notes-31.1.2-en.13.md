@@ -1,7 +1,7 @@
 Sugarchain En 31.1.2-en.13
 =========================
 
-This release retains the qualified Windows synchronization changes and restores the existing main synchronization behavior on Intel macOS. Linux and Apple Silicon runtime paths retain the main baseline.
+This release retains the qualified Windows synchronization changes and removes the later Intel macOS synchronization experiments. Mandatory file-cache correctness repairs apply to Windows and macOS; Linux runtime algorithms retain the main baseline.
 
 Changes
 -------
@@ -14,6 +14,8 @@ Changes
 - Exclude the later Intel synchronization experiments and shared header-hash reuse from this candidate.
 - Resolve macOS bundle dependencies using their original loader runpaths.
 - Correct platform header dependencies and temporary-file handling in verification fixtures.
+- Release retained block and undo handles after kernel C API operations on Windows and macOS.
+- Invalidate Windows and macOS file caches when their paths are missing, renamed or replaced; permit Windows block-file delete sharing.
 
 Verification and packages
 -------------------------
@@ -26,5 +28,6 @@ Limitations
 -----------
 
 - No full Mainnet completion-time guarantee or new under-20-hour result is claimed.
+- Cache identity validation adds per-reuse metadata work; its performance cost has not been benchmarked.
 - macOS packages are not Apple-notarized.
 - Native execution coverage must be distinguished from cross-build checks in the final verification record.

@@ -1,8 +1,8 @@
-# PR #29 Windows-only source selection
+# PR #29 retained-source selection and CI correctness repairs
 
 ## Scope
 
-The selected runtime tree retains the Windows UCRT callback path and the MSVCRT baseline. Intel macOS, Apple Silicon, and Linux runtime paths preserve existing main behavior. Later Intel experiments and generic header-hash reuse are excluded.
+The initial reconstruction retains the Windows UCRT callback path and the MSVCRT baseline while restoring existing main synchronization algorithms on non-Windows platforms. Later Intel experiments and generic header-hash reuse are excluded. Subsequent mandatory Windows/macOS file-cache correctness repairs are explicit exceptions to baseline runtime equality; Linux runtime tokens remain unchanged.
 
 The original S source and its closeout report remain in history. No historical timing or failure record is removed or relabeled.
 
@@ -16,11 +16,11 @@ The original S source and its closeout report remain in history. No historical t
 - Retained UCRT measured source: `d02fb439371bcbafd957e8bc4426dc1bfc24fae4`.
 - Retained MSVCRT measured source: `4972fa975359436dae815a7214fc6a4eb66c0859`.
 
-The selected Windows functional change set contains seven files. Necessary include-only dependency hygiene, functional-test permissions, release notes, and CI routing/compatibility changes are reviewed separately. The initial corrective commit was appended to existing PR history; earlier experimental commits remain recoverable. A later ancestor-test diagnosis requires a separately authorized history-repair decision before replacing any published PR branch.
+The initial Windows functional change set contains seven files; this is not the complete final CI-repair inventory. Necessary include-only dependency hygiene, functional-test permissions, release notes, and CI routing/compatibility changes are reviewed separately. The initial corrective commit was appended to existing PR history; earlier experimental commits remain recoverable. A later ancestor-test diagnosis requires a separately authorized history-repair decision before replacing any published PR branch.
 
 ## Verification requirements
 
-Actual shipping-configuration comparisons must establish UCRT equivalence to retained F, MSVCRT equivalence to measured A, and non-Windows behavior equivalence to main. Diagnostic source-line differences require explicit classification; broad normalization is not evidence of equivalence. Source-scope proof alone is not native binary execution.
+Initial shipping-configuration comparisons establish UCRT equivalence to retained F, MSVCRT equivalence to measured A, and non-Windows behavior equivalence to main before the mandatory correctness repairs. Final scope review must classify those repairs separately and qualify the exact final source through native tests; the historical comparisons do not prove final runtime-token equality. Diagnostic source-line differences require explicit classification; broad normalization is not evidence of equivalence. Source-scope proof alone is not native binary execution.
 
 The exact final candidate requires GUI-enabled Linux builds and relevant tests, both Windows CRT builds and native correctness checks, complete applicable CI, and verified publication from the accepted main SHA. Results and exact artifact paths are recorded in the execution journal as stages finish. This source-selection record does not claim those pending stages have passed.
 
@@ -47,3 +47,11 @@ Native Apple Silicon compilation and its C++20 probe passed, but deployment coul
 Ancestor batches also exposed an inherited test-fixture ownership error in `pristine_and_loaded_fee_statistics`: two temporary AutoFile objects returned without checked explicit closes. Every original PR revision contains that same fixture. The test repair adds checked closes and preserves all existing assertions; production stream behavior is unchanged.
 
 A new review branch may place the fixture repair first, followed by one logical Windows/build/test/CI change per commit. Its final tree must exactly match the corrected append-only source. Preserve the append-only history on an archive ref and obtain the plan's separate authorization before replacing a published PR branch. Do not disable ancestor checks or qualify the old defective revisions by applying an unrecorded overlay.
+
+## File-cache correctness required by existing tests
+
+Native Windows and Apple kernel tests require block and undo files to be released after C API operations. A private platform option keeps node/GUI caching enabled by default while the C API opts out. All existing negative I/O assertions remain unchanged.
+
+Windows native functional tests exposed rename/remove failures from retained block/undo handles. Windows FlatFileSeq handles now permit delete sharing, and cached readers/writers validate current-path file identity before reuse. Apple has the same source-established stale-reader defect in the existing REST and block-statistics negative tests; its cached paths receive the same identity check. Missing or replaced files invalidate the cache. Linux runtime algorithms remain unchanged.
+
+These checks add per-reuse metadata operations. Their cost is unmeasured, and the old Fc/F/A timing records are not measurements of the corrected binaries. Complete exact-source native CI remains required; frontend syntax and source-scope checks do not establish native acceptance.

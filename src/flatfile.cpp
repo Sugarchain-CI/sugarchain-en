@@ -11,6 +11,43 @@
 
 #include <stdexcept>
 
+#ifdef WIN32
+#include <cerrno>
+#include <cstdint>
+#include <fcntl.h>
+#include <io.h>
+#include <system_error>
+#include <windows.h>
+
+namespace {
+FILE* OpenSharedBlockFile(const fs::path& path, bool read_only, bool create = false)
+{
+    const HANDLE handle{::CreateFileW(path.c_str(), read_only ? GENERIC_READ : GENERIC_READ | GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        create ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+    if (handle == INVALID_HANDLE_VALUE) {
+        const auto error{std::system_category().default_error_condition(static_cast<int>(::GetLastError()))};
+        errno = error.category() == std::generic_category() ? error.value() : EIO;
+        return nullptr;
+    }
+    const int descriptor{::_open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_BINARY | (read_only ? _O_RDONLY : _O_RDWR))};
+    if (descriptor == -1) {
+        const int error{errno};
+        ::CloseHandle(handle);
+        errno = error;
+        return nullptr;
+    }
+    FILE* file{::_fdopen(descriptor, read_only ? "rb" : "rb+")};
+    if (!file) {
+        const int error{errno};
+        ::_close(descriptor);
+        errno = error;
+    }
+    return file;
+}
+} // namespace
+#endif
+
 FlatFileSeq::FlatFileSeq(fs::path dir, const char* prefix, size_t chunk_size) :
     m_dir(std::move(dir)),
     m_prefix(prefix),
@@ -46,12 +83,20 @@ FILE* FlatFileSeq::Open(const FlatFilePos& pos, bool read_only) const
         return nullptr;
     }
     fs::path path = FileName(pos);
+#ifdef WIN32
+    FILE* file = OpenSharedBlockFile(path, read_only);
+#else
     FILE* file = fsbridge::fopen(path, read_only ? "rb": "rb+");
+#endif
     if (!file) {
         // An existing file already implies an accessible parent directory.
         // Retain directory creation and the original fallback on failure.
         fs::create_directories(path.parent_path());
+#ifdef WIN32
+        if (!read_only) file = OpenSharedBlockFile(path, /*read_only=*/false, /*create=*/true);
+#else
         if (!read_only) file = fsbridge::fopen(path, "wb+");
+#endif
     }
     if (!file) {
         LogError("Unable to open file %s", fs::PathToString(path));
