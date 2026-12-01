@@ -288,6 +288,7 @@ BOOST_AUTO_TEST_CASE(pristine_and_loaded_fee_statistics)
         file.seek(0, SEEK_SET);
         std::vector<char> bytes(length);
         file.read(std::as_writable_bytes(std::span{bytes}));
+        BOOST_REQUIRE_EQUAL(file.fclose(), 0);
         return bytes;
     };
     const auto restore = [&](Estimator& target, const CBlockPolicyEstimator& source) {
@@ -296,6 +297,7 @@ BOOST_AUTO_TEST_CASE(pristine_and_loaded_fee_statistics)
         BOOST_REQUIRE(source.Write(file));
         file.seek(0, SEEK_SET);
         BOOST_REQUIRE(target.Read(file));
+        BOOST_REQUIRE_EQUAL(file.fclose(), 0);
     };
     const auto equal = [&](bool include_height) {
         auto a{snapshot(fresh)};
