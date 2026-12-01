@@ -46,7 +46,7 @@ class Profile:
     def __init__(self,directory,sender_proc):
         require(platform.system()=='Darwin' and platform.machine()=='x86_64','Native Intel macOS required')
         self.directory=Path(directory);self.directory.mkdir(mode=0o700);self.sender=sender_proc.pid;self.receiver=None;self.child=None;self.worker=None
-        self.bundle=self.directory/'receiver.trace';self.identities=[];self.endpoints=[];self.errors=[];self.commands=[];self.records={};self.finished=False;self.monitor_checks=0;self.hook=None;self.stop_requests=[]
+        self.bundle=self.directory/'receiver.trace';self.identities=[];self.endpoints=[];self.errors=[];self.commands=[];self.records={};self.finished=False;self.monitor_checks=0;self.hook=None;self.stop_requests=[];self.recorder_observation={"status":"not-due","scheduled_after_seconds":8,"sample_seconds":1};self.observation_checked=False
     def identity(self,phase,record=True):
         require(self.receiver and self.receiver.poll() is None and self.receiver.pid!=self.sender,'Owned receiver exited or sender selected')
         value=resources.sample(self.receiver.pid);birth=value['process_start_abstime'];require(value['pid']==self.receiver.pid and type(birth) is int and birth>0,'Missing native process birth')
@@ -60,14 +60,87 @@ class Profile:
             self.stop_requests.append({'reason':reason,'owned_tracer_child_pid':self.child.pid})
             # Only our own process, without sudo/system-wide/name-based termination.
             self.child.terminate()
+    def observe_recorder(self,recorder,birth,record_deadline):
+        # Only this capture thread may poll/wait the recorder. Hold its strong
+        # Popen reference unreaped throughout sampler validation and cleanup.
+        note={'status':'failed','scheduled_after_seconds':8,'sample_seconds':1,'sample_file_cap_bytes':2*1024*1024,'console_cap_bytes':16384,'pid_reaped_during_observation':False}
+        self.recorder_observation=note
+        sampler=None;sel=None;streams={};raw=self.directory/'recorder-8s-sample.raw';sealed=self.directory/'recorder-8s-sample.txt'
+        started=time.monotonic();deadline=min(started+5,record_deadline-1)
+        try:
+            require(deadline-started>=1.5,'Insufficient original record deadline for observation')
+            require(recorder is self.child and recorder.returncode is None and type(birth) is int and birth>0,'Pinned owned recorder required')
+            before=resources.sample(recorder.pid);require(before['pid']==recorder.pid and before['process_start_abstime']==birth,'Recorder birth changed before observation')
+            note['before']={k:before[k] for k in ['pid','process_start_abstime','sampled_monotonic_ns']}
+            require(not raw.exists() and not raw.is_symlink() and not sealed.exists(),'Fresh owned sampler output required')
+            argv=['/usr/bin/sample',str(recorder.pid),'1','1','-file',str(raw)]
+            note['argv']=argv
+            paths={name:self.directory/('recorder-sample.'+name) for name in ['stdout','stderr']}
+            require(all(not q.exists() and not q.is_symlink() for q in paths.values()),'Preserve sampler streams')
+            streams={name:q.open('xb') for name,q in paths.items()}
+            sampler=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0,close_fds=True)
+            sel=selectors.DefaultSelector();counts={'stdout':0,'stderr':0}
+            for name,pipe in [('stdout',sampler.stdout),('stderr',sampler.stderr)]:os.set_blocking(pipe.fileno(),False);sel.register(pipe,selectors.EVENT_READ,name)
+            while sel.get_map():
+                require(time.monotonic()<=deadline,'Owned recorder sampler deadline exceeded')
+                if raw.exists():
+                    info=raw.lstat();require(stat.S_ISREG(info.st_mode) and not raw.is_symlink() and info.st_nlink==1 and info.st_uid==os.getuid(),'Unsafe owned sampler output')
+                    require(info.st_size<=2*1024*1024,'Owned recorder sample file cap exceeded')
+                for key,_ in sel.select(min(.05,max(0,deadline-time.monotonic()))):
+                    try:data=os.read(key.fileobj.fileno(),65536)
+                    except BlockingIOError:continue
+                    if not data:sel.unregister(key.fileobj);continue
+                    prior=counts[key.data];counts[key.data]+=len(data);streams[key.data].write(data[:max(0,16384-prior)])
+                    require(counts[key.data]<=16384,'Owned recorder sampler console cap exceeded')
+            code=sampler.wait(timeout=max(.001,min(.25,deadline-time.monotonic())));note['exit_code']=code
+            require(code==0,'Owned recorder sampler failed')
+            after=resources.sample(recorder.pid);require(recorder is self.child and recorder.returncode is None and after['pid']==recorder.pid and after['process_start_abstime']==birth,'Recorder birth changed after observation')
+            note['after']={k:after[k] for k in ['pid','process_start_abstime','sampled_monotonic_ns']}
+            note['status']='observed-owned-recorder-private-only'
+        except Exception as exc:
+            note['error']=type(exc).__name__+': '+str(exc)
+        finally:
+            if sampler is not None:
+                try:
+                    if sampler.poll() is None:
+                        sampler.terminate()
+                        try:sampler.wait(timeout=.25)
+                        except subprocess.TimeoutExpired:sampler.kill();sampler.wait(timeout=.25)
+                except Exception as exc:note['cleanup_error']=type(exc).__name__+': '+str(exc)
+            try:
+                if sel is not None:sel.close()
+                for stream in streams.values():stream.close()
+                if sampler is not None:
+                    for pipe in [sampler.stdout,sampler.stderr]:
+                        if not pipe.closed:pipe.close()
+            except Exception as exc:note['stream_cleanup_error']=type(exc).__name__+': '+str(exc)
+            try:
+                if raw.exists():
+                    info=raw.lstat();require(stat.S_ISREG(info.st_mode) and not raw.is_symlink() and info.st_nlink==1 and info.st_uid==os.getuid(),'Unsafe final sampler output')
+                    with raw.open('rb') as source,sealed.open('xb') as target:target.write(source.read(2*1024*1024))
+                    note.update(raw_sample_bytes_observed=info.st_size,sealed_sample_bytes=sealed.stat().st_size,sample_truncated=info.st_size>2*1024*1024,sample_sha256=hashlib.sha256(sealed.read_bytes()).hexdigest())
+                    if note['sample_truncated']:note['status']='failed-file-cap-private-prefix-only'
+                elif note['status']=='observed-owned-recorder-private-only':note.update(status='failed',error='Owned sampler produced no output file')
+            except Exception as exc:note.update(status='failed',file_error=type(exc).__name__+': '+str(exc))
+            note['elapsed_seconds']=time.monotonic()-started
+
     def capture(self,argv,label,cap,timeout,monitor_bundle=False):
         out=self.directory/(label+'.stdout');err=self.directory/(label+'.stderr');require(not out.exists() and not err.exists(),'Preserve capture outputs')
         self.commands.append(argv);self.child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
-        sel=selectors.DefaultSelector();counts={'stdout':0,'stderr':0};limits={'stdout':cap,'stderr':CONSOLE_CAP};streams={'stdout':out.open('xb'),'stderr':err.open('xb')};deadline=time.monotonic()+timeout;last=0
+        sel=selectors.DefaultSelector();counts={'stdout':0,'stderr':0};limits={'stdout':cap,'stderr':CONSOLE_CAP};streams={'stdout':out.open('xb'),'stderr':err.open('xb')};capture_started=time.monotonic();deadline=capture_started+timeout;last=0;recorder_birth=None
         try:
+            if label=='record':
+                try:
+                    initial=resources.sample(self.child.pid);require(initial['pid']==self.child.pid and type(initial['process_start_abstime']) is int and initial['process_start_abstime']>0,'Missing owned recorder birth');recorder_birth=initial['process_start_abstime']
+                except Exception as exc:self.recorder_observation['initial_identity_error']=type(exc).__name__+': '+str(exc)
             for name,pipe in [('stdout',self.child.stdout),('stderr',self.child.stderr)]:os.set_blocking(pipe.fileno(),False);sel.register(pipe,selectors.EVENT_READ,name)
             while sel.get_map():
                 now=time.monotonic()
+                if label=='record' and not self.observation_checked and now>=capture_started+8:
+                    self.observation_checked=True
+                    if self.child.poll() is None:self.observe_recorder(self.child,recorder_birth,deadline)
+                    else:self.recorder_observation['status']='skipped-recorder-finished-before-observation'
+                    now=time.monotonic()
                 if now-last>=.1 and self.child.poll() is None:
                     self.identity('ownership-monitor',False);self.monitor_checks+=1
                     if monitor_bundle:bundle_inventory(self.bundle)
@@ -80,6 +153,7 @@ class Profile:
                     old=counts[key.data];counts[key.data]+=len(data);streams[key.data].write(data[:max(0,limits[key.data]-old)])
                     require(counts[key.data]<=limits[key.data],'Fixed stream cap reached; no retry')
             code=self.child.wait(timeout=2)
+            if label=='record' and not self.observation_checked:self.recorder_observation['status']='skipped-recorder-finished-before-observation'
         except Exception:
             self.stop_child('ownership/cap/timeout guard');raise
         finally:
@@ -124,7 +198,7 @@ class Profile:
                         except ET.ParseError:item['XML_parse_failed']=True
                     shapes[label]=item
             receipt['unvalidated_structural_shapes_only']=shapes
-        receipt.update(identity_checks=self.identities,resource_endpoints=self.endpoints,monitor_checks=self.monitor_checks,commands=self.commands,command_receipts=self.records,errors=self.errors,stop_requests=self.stop_requests,finished_utc_ns=time.time_ns(),record_finished_utc_ns=getattr(self,'record_finished_utc_ns',None))
+        receipt.update(recorder_observation=self.recorder_observation,identity_checks=self.identities,resource_endpoints=self.endpoints,monitor_checks=self.monitor_checks,commands=self.commands,command_receipts=self.records,errors=self.errors,stop_requests=self.stop_requests,finished_utc_ns=time.time_ns(),record_finished_utc_ns=getattr(self,'record_finished_utc_ns',None))
         (self.directory/'time-profiler-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');return receipt
 
 def prepare(directory,sender_proc):return Profile(directory,sender_proc)
