@@ -10,7 +10,7 @@ on:
   # See: https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#push.
   push:
     branches:
-      - '**'
+      - main
     tags-ignore:
       - '**'
 
@@ -18,12 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name != 'pull_request' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
   CI_FAILFAST_TEST_LEAVE_DANGLING: 1  # GHA does not care about dangling processes and setting this variable avoids killing the CI script itself on error
-  REPO_USE_WARP_RUNNERS: 'bitcoin/bitcoin' # Use warp runners for this repo, instead of falling back to the slow GHA runners
+  REPO_USE_WARP_RUNNERS: '' # Use standard GitHub-hosted runners only
 
 defaults:
   run:
@@ -33,6 +33,7 @@ defaults:
 
 jobs:
   runners:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     name: '[meta] determine runners'
     runs-on: ubuntu-slim
     outputs:
@@ -98,7 +99,7 @@ jobs:
       BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
       TEST_RUNNER_TIMEOUT_FACTOR: 40
       TEST_RUNNER_PORT_MIN: "14000"  # Use a larger port range to avoid colliding with other CI services.
-    if: github.event_name == 'pull_request' && github.event.pull_request.commits != 1
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (github.event_name == 'pull_request' && github.event.pull_request.commits != 1) }}
     timeout-minutes: 360  # Use maximum time, see https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idtimeout-minutes.
     steps:
       - name: Determine fetch depth
@@ -151,7 +152,7 @@ jobs:
   test-each-commit:
     name: 'test ancestor commits'
     needs: test-ancestor-batch
-    if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.commits != 1
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.commits != 1) }}
     runs-on: ubuntu-slim
     steps:
       - name: Check all ancestor batches
@@ -170,7 +171,7 @@ jobs:
     # one for the branch push and one for the pull request.
     # This can be avoided by setting SKIP_BRANCH_PUSH=true as a custom env variable
     # in Github repository settings.
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
     timeout-minutes: 120
 
@@ -253,7 +254,7 @@ jobs:
     name: ${{ matrix.job-name }}
     runs-on: windows-2025-vs2026
 
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
     env:
       PYTHONUTF8: 1
@@ -360,6 +361,7 @@ jobs:
           py -3 .github/ci-windows.py ${{ matrix.job-type }} run_tests
 
   record-frozen-commit:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     # Record frozen commit, so that the native tests on cross-builds can run on
     # the exact same commit id of the build.
     name: '[meta] record frozen commit'
@@ -377,7 +379,7 @@ jobs:
     name: 'Windows-cross to x86_64, ${{ matrix.crt }}'
     needs: [runners, record-frozen-commit]
     runs-on: ${{ needs.runners.outputs.provider == 'warp' && 'warp-ubuntu-latest-x64-4x' || 'ubuntu-latest' }}
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
     strategy:
       fail-fast: false
@@ -439,6 +441,7 @@ jobs:
             ${{ env.BASE_BUILD_DIR }}/windows-installer-path.txt
 
   windows-native-test:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     name: 'Windows, ${{ matrix.crt }}, test cross-built'
     runs-on: windows-2022
     needs: [windows-cross, record-frozen-commit]
@@ -506,7 +509,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: runners
     runs-on: ${{ needs.runners.outputs.provider == 'warp' && matrix.warp-runner || matrix.fallback-runner }}
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     timeout-minutes: ${{ matrix.timeout-minutes }}
 
     env:
@@ -724,7 +727,7 @@ jobs:
     name: 'lint'
     needs: runners
     runs-on: ${{ needs.runners.outputs.provider == 'warp' && 'warp-ubuntu-latest-x64-2x' || 'ubuntu-latest' }}
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     timeout-minutes: 20
     env:
       CONTAINER_NAME: "bitcoin-linter"
