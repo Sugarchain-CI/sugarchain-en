@@ -437,14 +437,18 @@ void ValidationTaskRunner::Run(bool drain)
         {
             REVERSE_LOCK(lock, m_mutex);
 #if defined(__APPLE__) && defined(__x86_64__)
-            // A moved-from std::function can retain its target. Exchange with
-            // an empty wrapper so the final owner is destroyed before relock.
-            std::function<void()> task;
-            task.swap(callback);
+            // Reset before relocking, including when the callback throws.
+            // This keeps the final target destruction outside the mutex
+            // without another transfer of a small std::function target.
+            struct CallbackReset {
+                std::function<void()>& m_callback;
+                ~CallbackReset() noexcept { m_callback = nullptr; }
+            } reset{callback};
+            callback();
 #else
             auto task{std::move(callback)};
-#endif
             task();
+#endif
         }
     }
 }
