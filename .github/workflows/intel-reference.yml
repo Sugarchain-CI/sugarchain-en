@@ -1,9 +1,9 @@
-name: Controlled Intel L discovery recovery v19
+name: Controlled Intel candidate N evidence collection v35
 
 on:
   push:
     branches:
-      - 'intel-reference/**'
+      - 'intel-reference/en13-r14-controlled-N-v35'
 
 permissions:
   contents: read
@@ -32,4 +32,10 @@ jobs:
         run: bash .github/intel-reference/run-reference.sh
       - name: Preserve bounded reference evidence in ordinary logs
         if: always()
-        run: python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-L-v19"
+        run: |
+          set +e
+          python3 .github/intel-reference/controlled-run.py emit "${RUNNER_TEMP}/intel-controlled-N-v35"
+          original_exit=$?
+          python3 .github/intel-reference/emit-completion-audits.py --work "${RUNNER_TEMP}/intel-controlled-N-v35"
+          completion_exit=$?
+          test "$original_exit" -eq 0 && test "$completion_exit" -eq 0

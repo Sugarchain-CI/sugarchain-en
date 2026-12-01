@@ -1,6 +1,6 @@
 # Controlled Intel L discovery recovery v19
 
-L source979a1e40c9318ce0066c25b06e573829137fd316 / tree1fc0e63e8b4c247eaca3c30035f53a1a11f4e319 changes only the Intel macOS block-write buffer capacity to1MiB and keeps two existing I/O regression fixtures above the current bound. Root completed actual local build, packaging and all-seven strong runtime proof. The actual canonical inventory has94 rebuilt objects and ten changed paths.
+L sourced7e25e3520752200162129e6244b0b0d77dc3047 / tree8c05fedf3757084ee8c348d659b44acf5062a48c changes only the Intel macOS block-write buffer capacity to1MiB and keeps two existing I/O regression fixtures above the current bound. Root completed actual local build, packaging and all-seven strong runtime proof. The actual canonical inventory has94 rebuilt objects and ten changed paths.
 
 Correctness coverage is strengthened before observations: the existing validationinterface stage selects validationinterface_tests:blockmanager_tests, running the complete affected storage suite. Require explicit Entering/Leaving receipts for buffered_write_exception_is_sticky and buffered_large_record_is_readable in addition to all thirteen prior proofs. There are15 required case proofs, seven native invocations and35 stages. No extra timed case or calibration is introduced.
 
@@ -11,3 +11,14 @@ Candidate runtime fields remain unbound until root creates a new admitted final 
 The watcher requires complete16/6/35/44 acquisition, exact source/tree/run/head and API/YAML name Controlled Intel L discovery recovery v19. The analyzer independently requires35 distinct successful stages, seven unit invocations and15 affected-case proofs. Calibration six remains unchanged. No stale34-stage, six-unit,13-proof or24-object gate is inherited. Future run/head/config fields remain NULL until actual registration. Shell waiting captures full ordinary raw logs; no AI polling or automatic workflow retry occurs.
 
 Use one standard public macos-15-intel job, read-only repository permission and immutable checkout; no Larger Runner, artifact/cache upload, general CI, release or model action is performed by this preparation. Preserve K and all earlier records. Reference indices are not production mainnet duration forecasts.
+
+
+## N operational revision and additional admissions
+
+Performance A remains the exact published En12 bytes (source 12ed17dbb76b3d260aa24a1323ad43c91628eeb6); Fc is only the incremental compiler/SDK/profile provenance base. N source is d7e25e3520752200162129e6244b0b0d77dc3047, tree 8c05fedf3757084ee8c348d659b44acf5062a48c, with actual 149 rebuilt objects and 13 changed source paths.
+
+Both arms inherit the actual HOME; the old HOME replacement is removed. Both use the reviewed versioned post-endpoint completion observer. Every original chain endpoint, model input, fixed case order, calibration, numerical threshold, raw GUI requirement and hardware/quality gate stays intact. The full common comparison harness and resource ABI are unchanged.
+
+N5 attestation reads the already executed scheduler suite and the existing enabled-discovery response, before any warmup, without a new test invocation or stage. Its test-source hash is root-reviewed source-tree provenance, not a native source-file read. Runtime packet qualification and test code identity are checked from actual produced packet/test receipts.
+
+Additional completion admission requires ordinary medians of startup-to-FIFO-barrier wall and absolute receiver-PID USER+SYS through the immediate post-barrier sample to be no worse for N than A, for both CLI and GUI. All 16 observations and tails remain. The original numerical model may be invoked once only after root authentication and all original/N5/completion admissions. No Mainnet completion-time claim follows from this local audit.

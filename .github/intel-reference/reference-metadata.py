@@ -11,8 +11,8 @@ import subprocess
 import sys
 from native_inputs import command, digest, qt_inventory, require, tree_identity, write
 
-SOURCE = '979a1e40c9318ce0066c25b06e573829137fd316'
-TREE = '1fc0e63e8b4c247eaca3c30035f53a1a11f4e319'
+SOURCE = 'd7e25e3520752200162129e6244b0b0d77dc3047'
+TREE = '8c05fedf3757084ee8c348d659b44acf5062a48c'
 UNITS = {
     "tests-validationinterface": "validationinterface_tests:blockmanager_tests",
     "tests-scheduler": "scheduler_tests",
@@ -87,6 +87,7 @@ def discover(work, binary):
     response = subprocess.run([str(binary), "--list_content"], text=True, capture_output=True)
     require(response.returncode == 0, "Unit discovery failed")
     content = response.stdout + response.stderr
+    (work / "unit-discovery-full.log").write_text(content)
     names = {name.rsplit("/", 1)[-1] for selector in UNITS.values() for name in selector.split(":")} | set(NEW_UNIT_CASES)
     require(all(len(re.findall(r"^\s*" + re.escape(name) + r"\*\s*$", content, re.MULTILINE)) == 1 for name in names),
             "A required enabled unit is absent")

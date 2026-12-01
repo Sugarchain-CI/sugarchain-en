@@ -13,8 +13,8 @@ from normal_receipts import clean, compact
 HERE = Path(__file__).resolve().parent
 A_SOURCE = "12ed17dbb76b3d260aa24a1323ad43c91628eeb6"
 A_TREE = "a1c24722ca83e284a2215d7b660987aa210f5314"
-B_SOURCE = '979a1e40c9318ce0066c25b06e573829137fd316'
-B_TREE = '1fc0e63e8b4c247eaca3c30035f53a1a11f4e319'
+B_SOURCE = 'd7e25e3520752200162129e6244b0b0d77dc3047'
+B_TREE = '8c05fedf3757084ee8c348d659b44acf5062a48c'
 spec = importlib.util.spec_from_file_location("boundary_telemetry", HERE / "host-telemetry.py")
 telemetry = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(telemetry)
@@ -58,8 +58,8 @@ def one(work, pins, row):
     isolated = work / (row["name"] + "-home")
     isolated.mkdir(mode=0o700)
     env = {key: value for key, value in os.environ.items() if not key.startswith(("DYLD_", "QT_", "XDG_"))}
-    env.update(HOME=str(isolated), CFFIXED_USER_HOME=str(isolated), QT_QPA_PLATFORM="cocoa")
-    command = [sys.executable, "-B", str(HERE / "frozen/regtest-native-ab.py"),
+    env.update(CFFIXED_USER_HOME=str(isolated), QT_QPA_PLATFORM="cocoa")
+    command = [sys.executable, "-B", str(HERE / "frozen/regtest-native-ab-completion-v2.py"), "--completion-audit",
         "--common", str(HERE / "frozen/en8-regtest-presync.py"), "--resources", str(HERE / "frozen/resource_metrics.py"),
         "--sender", sender["path"], "--receiver", receiver["path"], "--fixture", str(work / "regtest-100000.dat"),
         "--fixture-info", str(HERE / "fixture/fixture-info.json"), "--work-dir", str(work / row["name"]),
@@ -92,6 +92,16 @@ def one(work, pins, row):
                 identity["process_start_identity"] and identity["counter_unit"] == "ns" and
                 cpu.get("thread_name", identity.get("thread_name")) == "b-msghand",
                 "Qualified CPU receipt contradicts the actual owned process/thread identity")
+    audit = raw.get("completion_audit", {"status": "missing"})
+    wrapper = {"schema": 1, **row, "workflow_head": os.environ.get("GITHUB_SHA"),
+               "run_id": int(os.environ.get("GITHUB_RUN_ID", "0")),
+               "run_attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "0")),
+               "completion_audit": audit, "original_case_status": raw.get("status"),
+               "original_case_source_prefix": raw.get("info_log", {}).get("receiver", {}).get("runtime_source_prefix"),
+               "original_case_compact_sha256": digest(work / (row["name"] + "-compact.json"))}
+    write(work / (row["name"] + "-completion-audit.json"), wrapper)
+    require(audit.get("status") == "passed", "Required completion audit failed: " +
+            str(audit.get("failure_phase", "missing")) + "/" + str(audit.get("error_class", "missing")))
     return result
 
 
