@@ -5,10 +5,10 @@
 #include <common/args.h>
 #include <node/caches.h>
 #include <util/byte_units.h>
+#include <util/string.h>
 
 #include <boost/test/unit_test.hpp>
 
-#include <string>
 
 using namespace node;
 
@@ -58,7 +58,7 @@ BOOST_AUTO_TEST_CASE(block_tree_cache_budget)
 
     const auto check = [&](size_t budget_mib, size_t expected_block_tree_cache) {
         BOOST_TEST_CONTEXT("dbcache=" << budget_mib) {
-            args.ForceSetArg("-dbcache", std::to_string(budget_mib));
+            args.ForceSetArg("-dbcache", util::ToString(budget_mib));
             const auto sizes{CalculateCacheSizes(args)};
             BOOST_CHECK_EQUAL(sizes.kernel.block_tree_db, expected_block_tree_cache);
             BOOST_CHECK_EQUAL(sizes.kernel.coins_db, 8_MiB);

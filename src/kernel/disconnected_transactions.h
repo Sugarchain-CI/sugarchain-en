@@ -11,7 +11,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#if defined(__APPLE__) && defined(__x86_64__)
 #include <optional>
+#endif
 #include <unordered_map>
 #include <vector>
 

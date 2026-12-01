@@ -7,6 +7,12 @@
 #include <thread>
 #include <utility>
 
+#ifdef WIN32
+#include <bit>
+#include <iterator>
+#include <windows.h>
+#endif
+
 #if (defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__DragonFly__))
 #include <pthread.h>
 #include <pthread_np.h>
@@ -29,6 +35,18 @@ static void SetThreadName(const char* name)
     pthread_set_name_np(pthread_self(), name);
 #elif defined(__APPLE__)
     pthread_setname_np(name);
+#elif defined(WIN32)
+    // Resolve this optional API at runtime so older Windows versions still load.
+    using SetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PCWSTR);
+    static const auto set_description{std::bit_cast<SetThreadDescriptionFn>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription"))};
+    if (set_description) {
+        wchar_t wide_name[128];
+        if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1,
+                                wide_name, static_cast<int>(std::size(wide_name))) > 0) {
+            set_description(GetCurrentThread(), wide_name);
+        }
+    }
 #else
     // Prevent warnings for unused parameters...
     (void)name;

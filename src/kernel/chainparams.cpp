@@ -14,7 +14,6 @@
 #include <kernel/messagestartchars.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
-#include <script/interpreter.h>
 #include <script/script.h>
 #include <uint256.h>
 #include <util/chaintype.h>
@@ -28,7 +27,6 @@
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
-#include <map>
 #include <span>
 #include <utility>
 
