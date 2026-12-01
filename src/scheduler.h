@@ -17,7 +17,6 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
-#include <semaphore>
 #endif
 #include <functional>
 #include <list>
@@ -235,10 +234,8 @@ class ValidationTaskRunner final : public util::TaskRunnerInterface
     Mutex m_mutex;
 #if defined(__APPLE__) && defined(__x86_64__)
     friend struct ValidationSemaphoreTestAccess;
-    std::binary_semaphore m_available{0};
-#else
-    std::condition_variable m_available;
 #endif
+    std::condition_variable m_available;
     std::condition_variable m_capacity;
     size_t m_capacity_waiters GUARDED_BY(m_mutex){0};
     size_t m_capacity_wait_limit GUARDED_BY(m_mutex){0};
@@ -250,7 +247,7 @@ class ValidationTaskRunner final : public util::TaskRunnerInterface
 #endif
     bool m_stopped GUARDED_BY(m_mutex){false};
 #if defined(__APPLE__) && defined(__x86_64__)
-    //! The worker is committed to one acquire; producers release at most once.
+    //! A producer notifies a registered idle worker while holding m_mutex.
     bool m_sleeping GUARDED_BY(m_mutex){false};
     // Last: the worker may access every field as soon as construction starts it.
 #endif

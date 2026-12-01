@@ -415,12 +415,8 @@ void ValidationTaskRunner::Run(bool drain)
             if (drain) return;
 #if defined(__APPLE__) && defined(__x86_64__)
             m_sleeping = true;
-            {
-                // A producer can release before acquire starts: the permit
-                // persists, without requiring it to resume a deferred notify.
-                REVERSE_LOCK(lock, m_mutex);
-                m_available.acquire();
-            }
+            // Waiting atomically releases the same mutex used by producers.
+            m_available.wait(lock);
             m_sleeping = false;
 #else
             m_available.wait(lock);
@@ -459,10 +455,9 @@ void ValidationTaskRunner::insert(std::function<void()> func)
     LOCK(m_mutex);
     m_pending.emplace_back(std::move(func));
     if (!m_stopped && m_sleeping) {
+        // Complete the notification before clearing the idle registration.
+        m_available.notify_one();
         m_sleeping = false;
-        // Actual release stays inside the predicate lock. Later producers
-        // cannot depend on a preempted producer completing a promised wake.
-        m_available.release();
     }
 #else
     bool wake;
@@ -482,8 +477,8 @@ void ValidationTaskRunner::stop()
         m_stopped = true;
 #if defined(__APPLE__) && defined(__x86_64__)
         if (m_sleeping) {
+            m_available.notify_one();
             m_sleeping = false;
-            m_available.release();
         }
 #endif
     }
