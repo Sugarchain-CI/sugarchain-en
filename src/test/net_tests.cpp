@@ -13,12 +13,10 @@
 #include <netbase.h>
 #include <netmessagemaker.h>
 #include <node/protocol_version.h>
-#include <pow.h>
 #include <serialize.h>
 #include <span.h>
 #include <streams.h>
 #include <test/util/common.h>
-#include <test/util/mining.h>
 #include <test/util/net.h>
 #include <test/util/random.h>
 #include <test/util/setup_common.h>
@@ -28,12 +26,10 @@
 #include <util/threadinterrupt.h>
 #include <util/time.h>
 #include <validation.h>
-#include <validationinterface.h>
 
 #include <boost/test/unit_test.hpp>
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <ios>
@@ -49,145 +45,6 @@ using namespace util::hex_literals;
 using util::ToString;
 
 BOOST_FIXTURE_TEST_SUITE(net_tests, RegTestingSetup)
-
-BOOST_AUTO_TEST_CASE(sendmessages_getdata_reservations_and_socket_lock_scope)
-{
-    LOCK(NetEventsInterface::g_msgproc_mutex);
-    auto& connman{static_cast<ConnmanTestMsg&>(*m_node.connman)};
-    auto& peerman{*m_node.peerman};
-
-    // Match the fixture options, with a usable send limit for the socket mock.
-    // An empty transport still accounts for its serialized-message object.
-    CConnman::Options options;
-    options.m_msgproc = &peerman;
-    options.nSendBufferMaxSize = DEFAULT_MAXSENDBUFFER * 1000;
-    connman.Init(options);
-
-    struct RecordingSock final : ZeroSock {
-        mutable std::atomic<bool> record_getdata{false};
-        mutable std::vector<bool> cs_main_available;
-
-        ssize_t Send(const void*, size_t len, int) const override
-        {
-            if (record_getdata.load()) {
-                bool available{false};
-                // cs_main is recursive: a same-thread try_lock would not prove
-                // that SendMessages released it before the real socket write.
-                std::thread probe{[&] {
-                    TRY_LOCK(cs_main, lock);
-                    available = static_cast<bool>(lock);
-                }};
-                probe.join();
-                cs_main_available.push_back(available);
-            }
-            return len;
-        }
-
-    private:
-        RecordingSock& operator=(Sock&&) override
-        {
-            assert(false && "Cannot move a Sock into a RecordingSock");
-            return *this;
-        }
-    };
-    auto socket{std::make_shared<RecordingSock>()};
-    auto& peer{*new CNode(0, socket, CAddress{}, 0, 0, CAddress{}, "", ConnectionType::OUTBOUND_FULL_RELAY,
-                         /*inbound_onion=*/false, /*network_key=*/0)};
-    connman.AddTestNode(peer);
-    struct CleanupPeer {
-        ConnmanTestMsg& connman;
-        PeerManager& peerman;
-        CNode& peer;
-        ~CleanupPeer()
-        {
-            CNodeStateStats state;
-            if (peerman.GetNodeStateStats(peer.GetId(), state)) peerman.FinalizeNode(peer);
-            connman.ClearTestNodes();
-        }
-    } cleanup{connman, peerman, peer};
-    connman.Handshake(peer, /*successfully_connected=*/true, ServiceFlags(NODE_NETWORK | NODE_WITNESS),
-                      NODE_NETWORK, PROTOCOL_VERSION, /*relay_txs=*/false);
-    BOOST_REQUIRE(peer.fSuccessfullyConnected);
-    BOOST_REQUIRE(!peer.fPauseSend);
-    BOOST_REQUIRE(m_node.chainman->IsInitialBlockDownload());
-
-    const auto blocks{CreateBlockChain(2, m_node.chainman->GetParams())};
-    std::vector<CBlock> headers;
-    std::vector<CInv> expected;
-    for (const auto& block : blocks) {
-        BOOST_REQUIRE(CheckBlockProofOfWork(*block, m_node.chainman->GetParams().GetConsensus()));
-        headers.emplace_back();
-        static_cast<CBlockHeader&>(headers.back()) = *block;
-        expected.emplace_back(MSG_BLOCK | MSG_WITNESS_FLAG, block->GetHash());
-    }
-    BOOST_REQUIRE(connman.ReceiveMsgFrom(peer, NetMsg::Make(NetMsgType::HEADERS, TX_WITH_WITNESS(headers))));
-    (void)connman.ProcessMessagesOnce(peer);
-    // Drain header notifications before the independent lock probe.
-    m_node.validation_signals->SyncWithValidationInterfaceQueue();
-    CNodeStateStats before;
-    BOOST_REQUIRE(peerman.GetNodeStateStats(peer.GetId(), before));
-    BOOST_REQUIRE_EQUAL(before.nSyncHeight, 2);
-    BOOST_REQUIRE(before.vHeightInFlight.empty());
-    connman.FlushSendBuffer(peer);
-
-    std::vector<std::vector<CInv>> requested;
-    std::vector<std::vector<int>> reserved_at_push;
-    bool state_observed{true};
-    struct RestoreCapture {
-        ConnmanTestMsg& connman;
-        decltype(CaptureMessage) previous;
-        ~RestoreCapture()
-        {
-            CaptureMessage = std::move(previous);
-            connman.SetCaptureMessages(false);
-        }
-    } restore_capture{connman, CaptureMessage};
-    connman.SetCaptureMessages(true);
-    CaptureMessage = [&](const CAddress&, const std::string& type, std::span<const unsigned char> data, bool incoming) {
-        if (incoming) return;
-        socket->record_getdata.store(type == NetMsgType::GETDATA);
-        if (type != NetMsgType::GETDATA) return;
-        std::vector<CInv> inventories;
-        SpanReader{data} >> inventories;
-        requested.push_back(std::move(inventories));
-        CNodeStateStats state;
-        state_observed &= peerman.GetNodeStateStats(peer.GetId(), state);
-        reserved_at_push.push_back(state.vHeightInFlight);
-    };
-
-    BOOST_REQUIRE(peerman.SendMessages(peer));
-    BOOST_REQUIRE_EQUAL(requested.size(), 1U);
-    BOOST_REQUIRE_EQUAL(requested.front().size(), expected.size());
-    for (size_t i{0}; i < expected.size(); ++i) {
-        BOOST_CHECK_EQUAL(requested.front()[i].type, expected[i].type);
-        BOOST_CHECK(requested.front()[i].hash == expected[i].hash);
-    }
-    const std::vector<int> heights{1, 2};
-    BOOST_REQUIRE(state_observed);
-    BOOST_REQUIRE_EQUAL(reserved_at_push.size(), 1U);
-    BOOST_CHECK(reserved_at_push.front() == heights);
-    BOOST_REQUIRE(!socket->cs_main_available.empty());
-#if defined(__APPLE__) && defined(__x86_64__)
-    constexpr bool expected_cs_main_available{true};
-#else
-    constexpr bool expected_cs_main_available{false};
-#endif
-    for (const bool available : socket->cs_main_available) BOOST_CHECK_EQUAL(available, expected_cs_main_available);
-
-    CNodeStateStats inflight;
-    BOOST_REQUIRE(peerman.GetNodeStateStats(peer.GetId(), inflight));
-    BOOST_CHECK(inflight.vHeightInFlight == heights);
-    BOOST_REQUIRE(peerman.SendMessages(peer));
-    BOOST_CHECK_EQUAL(requested.size(), 1U);
-    for (size_t i{0}; i < blocks.size(); ++i) {
-        BOOST_REQUIRE(connman.ReceiveMsgFrom(peer, NetMsg::Make(NetMsgType::BLOCK, TX_WITH_WITNESS(*blocks[i]))));
-        (void)connman.ProcessMessagesOnce(peer);
-        inflight = CNodeStateStats{};
-        BOOST_REQUIRE(peerman.GetNodeStateStats(peer.GetId(), inflight));
-        const std::vector<int> remaining{heights.begin() + i + 1, heights.end()};
-        BOOST_CHECK(inflight.vHeightInFlight == remaining);
-    }
-}
 
 BOOST_FIXTURE_TEST_CASE(mainnet_block_timeout_queued_body, TestingSetup)
 {
@@ -352,60 +209,6 @@ BOOST_AUTO_TEST_CASE(message_batches_bound_work_and_respect_termination)
     }
 }
 
-
-#if defined(__APPLE__) && defined(__x86_64__)
-BOOST_AUTO_TEST_CASE(message_handler_pending_wakes_are_latched)
-{
-    ConnmanTestMsg connman{0, 0, *m_node.addrman, *m_node.netgroupman, Params()};
-    BOOST_CHECK(!connman.MessageHandlerWakePending());
-    connman.WakeMessageHandler();
-    connman.WakeMessageHandler();
-    BOOST_CHECK(connman.MessageHandlerWakePending());
-    connman.ResetMessageHandlerWake();
-    BOOST_CHECK(!connman.MessageHandlerWakePending());
-    connman.WakeMessageHandler();
-    BOOST_CHECK(connman.MessageHandlerWakePending());
-}
-
-BOOST_AUTO_TEST_CASE(message_handler_signal_wakes_and_interrupts)
-{
-    enum class Mode { WAKE, INTERRUPT, BOTH };
-    for (const auto mode : {Mode::WAKE, Mode::INTERRUPT, Mode::BOTH}) {
-        auto interrupt{std::make_shared<CThreadInterrupt>()};
-        ConnmanTestMsg connman{0, 0, *m_node.addrman, *m_node.netgroupman, Params(), /*network_active=*/true, interrupt};
-        std::promise<void> waiting;
-        auto entered_wait{waiting.get_future()};
-        std::promise<bool> finished;
-        auto result{finished.get_future()};
-        std::thread waiter{[&] {
-            finished.set_value(connman.WaitForMessageHandlerSignal(5s, [&] { waiting.set_value(); }));
-        }};
-        // Published under mutexMsgProc, immediately before the atomic wait.
-        const bool entered{entered_wait.wait_for(2s) == std::future_status::ready};
-        std::thread publisher{[&] {
-            if (mode == Mode::INTERRUPT) connman.Interrupt();
-            else connman.WakeMessageHandler();
-        }};
-        std::thread concurrent;
-        if (mode != Mode::INTERRUPT) {
-            concurrent = std::thread{[&] {
-                if (mode == Mode::BOTH) connman.Interrupt();
-                else connman.WakeMessageHandler();
-            }};
-        }
-        publisher.join();
-        if (concurrent.joinable()) concurrent.join();
-        const bool completed{result.wait_for(2s) == std::future_status::ready};
-        if (!completed) connman.Interrupt();
-        waiter.join();
-        BOOST_CHECK(entered);
-        BOOST_CHECK(completed);
-        BOOST_CHECK(result.get());
-        if (mode != Mode::WAKE) BOOST_CHECK(interrupt->interrupted());
-        BOOST_CHECK_EQUAL(connman.MessageHandlerWakePending(), mode != Mode::INTERRUPT);
-    }
-}
-#endif
 
 #if defined(__APPLE__) && (defined(__x86_64__) || defined(__aarch64__))
 BOOST_AUTO_TEST_CASE(accepted_peer_wakes_message_handler)

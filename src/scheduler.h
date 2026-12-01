@@ -14,8 +14,6 @@
 #include <condition_variable>
 #include <cstddef>
 #if defined(__APPLE__) && defined(__x86_64__)
-#include <atomic>
-#include <cstdint>
 #include <deque>
 #endif
 #include <functional>
@@ -44,12 +42,7 @@
 class CScheduler
 {
 public:
-#if defined(__APPLE__) && defined(__x86_64__)
-    /** Optional one-shot idle spin after useful work; zero preserves blocking waits. */
-    explicit CScheduler(std::chrono::microseconds idle_spin_budget = std::chrono::microseconds{0});
-#else
     CScheduler();
-#endif
     ~CScheduler();
 
     std::thread m_service_thread;
@@ -88,30 +81,14 @@ public:
     /** Tell any threads running serviceQueue to stop as soon as the current task is done */
     void stop() EXCLUSIVE_LOCKS_REQUIRED(!newTaskMutex)
     {
-#if defined(__APPLE__) && defined(__x86_64__)
-        {
-            LOCK(newTaskMutex);
-            stopRequested = true;
-            m_queue_revision.store(m_queue_revision.load(std::memory_order_relaxed) + 1, std::memory_order_release);
-        }
-#else
         WITH_LOCK(newTaskMutex, stopRequested = true);
-#endif
         newTaskScheduled.notify_all();
         if (m_service_thread.joinable()) m_service_thread.join();
     }
     /** Tell any threads running serviceQueue to stop when there is no work left to be done */
     void StopWhenDrained() EXCLUSIVE_LOCKS_REQUIRED(!newTaskMutex)
     {
-#if defined(__APPLE__) && defined(__x86_64__)
-        {
-            LOCK(newTaskMutex);
-            stopWhenEmpty = true;
-            m_queue_revision.store(m_queue_revision.load(std::memory_order_relaxed) + 1, std::memory_order_release);
-        }
-#else
         WITH_LOCK(newTaskMutex, stopWhenEmpty = true);
-#endif
         newTaskScheduled.notify_all();
         if (m_service_thread.joinable()) m_service_thread.join();
     }
@@ -147,12 +124,6 @@ private:
 #if defined(__APPLE__) && defined(__x86_64__)
     //! Count waits until their lock is reacquired, including exceptional exits.
     size_t m_waiting_threads GUARDED_BY(newTaskMutex){0};
-    //! Spinners are servicing workers, not registered condition-variable waiters.
-    size_t m_spinning_threads GUARDED_BY(newTaskMutex){0};
-    const std::chrono::microseconds m_idle_spin_budget;
-    //! A hint for unlocked spinning; queue and stop predicates still require the mutex.
-    //! Writers hold that mutex, so a load/store increment needs no atomic read-modify-write.
-    std::atomic<uint64_t> m_queue_revision{0};
 #endif
     bool stopRequested GUARDED_BY(newTaskMutex){false};
     bool stopWhenEmpty GUARDED_BY(newTaskMutex){false};
@@ -227,30 +198,17 @@ public:
 #endif
 };
 
-#if defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__))
+#if defined(__APPLE__) && defined(__aarch64__)
 /** A single background worker for the ordered validation callback queue. */
 class ValidationTaskRunner final : public util::TaskRunnerInterface
 {
     Mutex m_mutex;
-#if defined(__APPLE__) && defined(__x86_64__)
-    friend struct ValidationSemaphoreTestAccess;
-#endif
     std::condition_variable m_available;
     std::condition_variable m_capacity;
     size_t m_capacity_waiters GUARDED_BY(m_mutex){0};
     size_t m_capacity_wait_limit GUARDED_BY(m_mutex){0};
-#if defined(__APPLE__) && defined(__x86_64__)
-    // Retain the Intel callback queue's amortized allocation strategy.
-    std::deque<std::function<void()>> m_pending GUARDED_BY(m_mutex);
-#else
     std::list<std::function<void()>> m_pending GUARDED_BY(m_mutex);
-#endif
     bool m_stopped GUARDED_BY(m_mutex){false};
-#if defined(__APPLE__) && defined(__x86_64__)
-    //! A producer notifies a registered idle worker while holding m_mutex.
-    bool m_sleeping GUARDED_BY(m_mutex){false};
-    // Last: the worker may access every field as soon as construction starts it.
-#endif
     std::thread m_worker;
 
     void Run(bool drain) EXCLUSIVE_LOCKS_REQUIRED(!m_mutex);

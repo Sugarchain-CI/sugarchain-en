@@ -1281,12 +1281,7 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
     Assume(mapBlocksInFlight.count(hash) <= MAX_CMPCTBLOCKS_INFLIGHT_PER_BLOCK);
 
     // Short-circuit most stuff in case it is from the same node
-#if defined(__APPLE__) && defined(__x86_64__)
-    const auto original_range{mapBlocksInFlight.equal_range(hash)};
-    for (auto range = original_range; range.first != range.second; range.first++) {
-#else
     for (auto range = mapBlocksInFlight.equal_range(hash); range.first != range.second; range.first++) {
-#endif
         if (range.first->second.first == nodeid) {
             if (pit) {
                 *pit = &range.first->second.second;
@@ -1295,10 +1290,8 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
         }
     }
 
-#if !defined(__APPLE__) || !defined(__x86_64__)
     // Make sure it's not being fetched already from same peer.
     RemoveBlockRequest(hash, nodeid);
-#endif
 
     std::list<QueuedBlock>::iterator it = state->vBlocksInFlight.insert(state->vBlocksInFlight.end(),
             {&block, std::unique_ptr<PartiallyDownloadedBlock>(pit ? new PartiallyDownloadedBlock(&m_mempool) : nullptr)});
@@ -1308,13 +1301,7 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
         state->m_ibd_delivery.Started(state->m_downloading_since.count());
         m_peers_downloading_from++;
     }
-#if defined(__APPLE__) && defined(__x86_64__)
-    // cs_main keeps the original range stable. Insert after its equivalent
-    // keys to preserve the request order used by compact blocks and stallers.
-    auto itInFlight = mapBlocksInFlight.emplace_hint(original_range.second, hash, std::make_pair(nodeid, it));
-#else
     auto itInFlight = mapBlocksInFlight.insert(std::make_pair(hash, std::make_pair(nodeid, it)));
-#endif
     if (pit) {
         *pit = &itInFlight->second.second;
     }
@@ -1569,19 +1556,10 @@ void PeerManagerImpl::FindNextBlocks(std::vector<const CBlockIndex*>& vBlocks, c
             }
 
             // Is block in-flight?
-#if defined(__APPLE__) && defined(__x86_64__)
-            const auto requested{mapBlocksInFlight.lower_bound(pindex->GetBlockHash())};
-            if (requested != mapBlocksInFlight.end() && requested->first == pindex->GetBlockHash()) {
-#else
             if (IsBlockRequested(pindex->GetBlockHash())) {
-#endif
                 if (waitingfor == -1) {
                     // This is the first already-in-flight block.
-#if defined(__APPLE__) && defined(__x86_64__)
-                    waitingfor = requested->second.first;
-#else
                     waitingfor = mapBlocksInFlight.lower_bound(pindex->GetBlockHash())->second.first;
-#endif
                 }
                 continue;
             }
@@ -5956,9 +5934,6 @@ bool PeerManagerImpl::SendMessages(CNode& node)
     MaybeSendSendHeaders(node, peer);
 
     const bool can_align_initial_headers{CanAlignInitialHeadersSync(node, peer)};
-#if defined(__APPLE__) && defined(__x86_64__)
-    std::vector<CInv> vGetData;
-#endif
     {
         LOCK(cs_main);
 
@@ -6376,9 +6351,7 @@ bool PeerManagerImpl::SendMessages(CNode& node)
         //
         // Message: getdata (blocks)
         //
-#if !defined(__APPLE__) || !defined(__x86_64__)
         std::vector<CInv> vGetData;
-#endif
         const int inflight_limit{m_chainman.IsInitialBlockDownload() ? state.m_ibd_delivery.Limit(MAX_BLOCKS_IN_TRANSIT_PER_PEER, std::clamp(m_opts.ibd_block_request_limit, MAX_BLOCKS_IN_TRANSIT_PER_PEER, MAX_IBD_BLOCK_REQUEST_LIMIT)) : MAX_BLOCKS_IN_TRANSIT_PER_PEER};
         if (CanServeBlocks(peer) && ((sync_blocks_and_headers_from_peer && !IsLimitedPeer(peer)) || !m_chainman.IsInitialBlockDownload()) && state.vBlocksInFlight.size() < size_t(inflight_limit)) {
             std::vector<const CBlockIndex*> vToDownload;
@@ -6430,19 +6403,9 @@ bool PeerManagerImpl::SendMessages(CNode& node)
             }
         }
 
-#if !defined(__APPLE__) || !defined(__x86_64__)
         if (!vGetData.empty())
             MakeAndPushMessage(node, NetMsgType::GETDATA, vGetData);
-#endif
     } // release cs_main
-#if defined(__APPLE__) && defined(__x86_64__)
-    // Inventory values own their hashes. Keep serialization and optimistic
-    // socket writes from delaying chain work after requests are reserved.
-    if (!vGetData.empty()) {
-        AssertLockNotHeld(cs_main);
-        MakeAndPushMessage(node, NetMsgType::GETDATA, vGetData);
-    }
-#endif
     MaybeSendFeefilter(node, peer, current_time);
     return true;
 }

@@ -621,14 +621,8 @@ const CBlockIndex* BlockManager::LookupBlockIndex(const uint256& hash) const
 CBlockIndex* BlockManager::AddToBlockIndex(const CBlockHeader& block, CBlockIndex*& best_header)
 {
     AssertLockHeld(cs_main);
-    return AddToBlockIndexWithHash(block, block.GetHash(), best_header);
-}
 
-CBlockIndex* BlockManager::AddToBlockIndexWithHash(const CBlockHeader& block, const uint256& hash, CBlockIndex*& best_header)
-{
-    AssertLockHeld(cs_main);
-
-    auto [mi, inserted] = m_block_index.try_emplace(hash, block);
+    auto [mi, inserted] = m_block_index.try_emplace(block.GetHash(), block);
     if (!inserted) {
         return &mi->second;
     }
