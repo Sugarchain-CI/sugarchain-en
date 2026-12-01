@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-readonly here work="${RUNNER_TEMP:?}/intel-controlled-N-v35"
+readonly here work="${RUNNER_TEMP:?}/intel-controlled-O-v36"
 export DEVELOPER_DIR=/Applications/Xcode_26.1.1.app/Contents/Developer
 export MACOSX_DEPLOYMENT_TARGET=14.0 LC_ALL=en_US.UTF-8 TZ=UTC GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0
 test "$(uname -s)" = Darwin

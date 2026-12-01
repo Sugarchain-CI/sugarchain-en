@@ -10,7 +10,16 @@ END = 'COMPLETION_AUDIT_END_JSON='
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__);parser.add_argument('--work', type=Path, required=True)
-    work = parser.parse_args().work.resolve(strict=True)
+    requested = parser.parse_args().work
+    if not requested.is_dir() or not (requested / 'fixed-schedule.json').is_file():
+        print('COMPLETION_AUDIT_INCOMPLETE_JSON=' + json.dumps({
+            'schema': 1, 'status': 'incomplete-before-fixed-schedule',
+            'reason': 'fixed-schedule.json was not produced before the native collection aborted',
+            'expected_fixed_schedule_cases': 16, 'exported_audits': 0,
+            'case_records_fabricated': False, 'model_computed': False,
+            'original_events_unchanged': True}, separators=(',', ':')), flush=True)
+        return 1
+    work = requested.resolve(strict=True)
     schedule = json.loads((work / 'fixed-schedule.json').read_text())
     if len(schedule) != 16 or len({row['name'] for row in schedule}) != 16:
         raise ValueError('Expected original fixed 16-case schedule')
