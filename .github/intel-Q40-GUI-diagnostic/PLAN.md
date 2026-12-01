@@ -1,0 +1,9 @@
+# Q40 owned GUI sample diagnostic
+
+Execute the exact immutable Q shipping GUI once against the unchanged En12 CLI sender and fixed 100,000-block fixture. The canonical correctness engine is unchanged. The validated first-full-headers callback launches exactly one `/usr/bin/sample PID 5 1` command. No xctrace, warm receiver sync, comparison, calibrator, scorer, hardware tuning, or product change is included.
+
+The sample covers all threads, including waiting threads. Stack frequencies are descriptive and are never CPU shares. The receiver PID and native birth are checked before and after collection; the shipping five-field image and sample UUID/load range are bound. The raw GUI is a statically matched symbol input only and never executes or replaces the app. Native sample timestamps, UTC/monotonic hook records and complete case phases require private post-run overlap review. Late, partial, failed or unaligned data cannot support a performance claim.
+
+The sample file is capped at 2 MiB, tool stdout/stderr at 64 KiB each, sample receipt at 128 KiB, command at 30 seconds plus bounded owned-group cleanup. Failure and bounded partial evidence remain private. The original 300-second trial and normal VerifyDB/UTXO/chainwork/PRESYNC/cleanup checks remain unchanged.
+
+The profiled receiver and sender inherit an explicit minimal environment preserving the actual HOME, with private CFFIXED_USER_HOME and explicit datadirs. Only bounded CMS ciphertext frames, outer hashes and generic stage status are public. The private key never enters CI. Root authenticates the exact job/head and outer hash, decrypts locally, and verifies the inner inventory before reading any sample. Two requested bounded CPU feature sysctl fields are private capability context; unavailable startup SHA selection text is not manufactured.
