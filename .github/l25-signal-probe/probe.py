@@ -1,14 +1,11 @@
-"""Only four fixed known-nonsecret helper capability checks; no product or profiler."""
 from pathlib import Path
-import hashlib,json,os,platform,re,stat,subprocess,sys
+import hashlib,json,os,platform,re,selectors,signal,subprocess,sys,time
 os.umask(0o077)
 HERE=Path(__file__).resolve().parent
-RECIPIENT_SHA='07dec006bd452ba486efd0ebd575329a17af101ef8d4ca22703f73af9bef6b47'
-PREFIX='L24_NONSECRET_HELPER_JSON='
-FIXED_INPUT=b'L24 fixed known nonsecret CMS helper capability probe\n'
-def require(value,reason):
-    if not value:raise RuntimeError(reason)
-def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+PREFIX='L25_NONSECRET_SIGNAL_JSON='
+def require(v,m):
+    if not v:raise ValueError(m)
+def digest(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 def runtime_environment(work, isolated=None):
     inherited_user_directory = os.environ.get('HOME')
@@ -125,86 +122,88 @@ sys.stdin.buffer.read(1)
             child.stdin.close(); child.stdout.close(); child.stderr.close()
     return {'argv': argv, 'exit_code': code, 'stdout_sha256': digest(out), 'stderr_sha256': digest(err)}
 
-def safe_text(value,limit=512):
-    text=str(value)
-    text=re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', ' ', text)
-    if re.search(r'(?i)(?:GITHUB|GH_TOKEN|SSH_|AUTH_TOKEN|PASSWORD|PRIVATE.KEY|os\.environ|environment dump|Python path configuration|PYTHONHOME|PYTHONPATH)',text) or re.search(r'(?m)^\s*[A-Z_][A-Z0-9_]{2,}\s*=',text):
-        return '[unsafe diagnostic detail suppressed]'
-    text=re.sub(r'\[[^\]\n]*(?:/usr/|/Library/|openssl|python)[^\]\n]*\]', '[argument list omitted]', text)
-    text=re.sub(r'(?:/[^\s\]\[\'"<>;,]+)+', '<path>', text)
-    return text.encode('utf-8','replace')[:limit].decode('utf-8','ignore')
-
-def safe_exception(exc):
-    if isinstance(exc,subprocess.TimeoutExpired):return 'Fixed nonsecret command deadline exceeded'
-    if isinstance(exc,subprocess.CalledProcessError):return 'Fixed nonsecret command return code '+str(exc.returncode)
-    return safe_text(str(exc))
-
 def private_work():
-    os.umask(0o077)
     parent=Path(os.environ.get('RUNNER_TEMP',''))
     require(parent.is_absolute() and parent.is_dir() and not parent.is_symlink() and parent.stat().st_uid==os.getuid(),'Owned runner directory required')
-    work=parent/'intel-L24-helper-capability'
-    require(not work.exists() and not work.is_symlink(),'Fresh owned probe directory required')
-    work.mkdir(mode=0o700)
+    work=parent/'intel-L25-signal-operation';require(not work.exists() and not work.is_symlink(),'Fresh owned probe work required');work.mkdir(mode=0o700);(work/'tmp').mkdir(mode=0o700)
     return work
 
-def known_output(path):
-    if not path.exists():return None
-    require(path.is_file() and not path.is_symlink() and path.stat().st_uid==os.getuid(),'Only owned known output file')
-    with path.open('rb') as stream:data=stream.read(512)
-    return {'bytes':path.stat().st_size,'text':safe_text(data.decode('utf-8','replace')),'truncated':path.stat().st_size>512}
+def parse_group(data,pgid):
+    result={'ownGroupCount':0,'live_nonZ_count':0,'leader_state':None,'otherUIDlivecount':0,'unknown_parse':False}
+    for raw in data.splitlines():
+        fields=raw.split()
+        if len(fields)!=4 or not all(x.isdigit() for x in fields[:3]) or re.fullmatch(rb'[A-Za-z+<>0-9?_-]{1,16}',fields[3]) is None:
+            result['unknown_parse']=True;continue
+        pid,group,uid=map(int,fields[:3]);state=fields[3].decode('ascii')
+        if group!=pgid:continue
+        result['ownGroupCount']+=1
+        live=not state.startswith('Z');result['live_nonZ_count']+=int(live)
+        result['otherUIDlivecount']+=int(live and uid!=os.getuid())
+        if pid==pgid:result['leader_state']=state
+    return result
 
-def run_case(work,name,argv,wrapped,controlled_output=None):
-    folder=work/name;folder.mkdir(mode=0o700);(folder/'tmp').mkdir(mode=0o700)
-    row={'name':name,'state':'before-fixed-call'}
+def group_snapshot(pgid,work):
+    result={'ps_exit_code':None,'ps_timed_out':False,'ps_output_over_cap':False,'unknown_parse':True}
+    child=None;sel=None;data=bytearray()
     try:
-        if wrapped:
-            result=private_command(argv,folder,name,timeout=10,controlled_output=controlled_output)
-            row.update(state='helper-returned',exit_code=result['exit_code'])
+        child=subprocess.Popen(['/bin/ps','-A','-o','pid=,pgid=,uid=,stat='],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=runtime_environment(work))
+        sel=selectors.DefaultSelector();sel.register(child.stdout,selectors.EVENT_READ);deadline=time.monotonic()+3
+        while sel.get_map():
+            remaining=deadline-time.monotonic()
+            if remaining<=0:result['ps_timed_out']=True;break
+            for key,_ in sel.select(remaining):
+                part=os.read(key.fd,min(4096,65537-len(data)))
+                if not part:sel.unregister(key.fileobj);continue
+                data.extend(part)
+                if len(data)>65536:result['ps_output_over_cap']=True;break
+            if result['ps_output_over_cap']:break
+        if result['ps_timed_out'] or result['ps_output_over_cap']:
+            child.kill();child.wait(timeout=1)
         else:
-            done=subprocess.run(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-                                env=runtime_environment(folder),timeout=10)
-            row.update(state='direct-returned',exit_code=done.returncode)
-            row['stdout']={'bytes':len(done.stdout),'text':safe_text(done.stdout[:512].decode('utf-8','replace')),'truncated':len(done.stdout)>512}
-            row['stderr']={'bytes':len(done.stderr),'text':safe_text(done.stderr[:512].decode('utf-8','replace')),'truncated':len(done.stderr)>512}
+            result['ps_exit_code']=child.wait(timeout=max(.001,deadline-time.monotonic()))
+            if result['ps_exit_code']==0:result.update(parse_group(bytes(data),pgid))
     except BaseException as exc:
-        row.update(state='fixed-call-raised',exception_type=type(exc).__name__,error=safe_exception(exc))
-    if wrapped:
-        for stream in ['stdout','stderr']:
-            value=known_output(folder/(name+'.'+stream))
-            if value is not None:row[stream]=value
-    if controlled_output is not None and controlled_output.exists():
-        require(controlled_output.is_file() and not controlled_output.is_symlink(),'Known CMS output must be regular')
-        row['nonsecret_cipher_bytes']=controlled_output.stat().st_size
-    return row
+        result['ps_error_type']=type(exc).__name__
+        if child is not None and child.poll() is None:
+            try:child.kill();child.wait(timeout=1)
+            except BaseException:pass
+    finally:
+        if sel is not None:sel.close()
+        if child is not None and child.stdout is not None:child.stdout.close()
+    return result
 
-def compact_summary(summary):
-    # All fields already describe fixed nonsecret commands. Never expose argv or environment.
-    while True:
-        encoded=json.dumps(summary,ensure_ascii=True,separators=(',',':'))
-        if len((PREFIX+encoded+'\n').encode())<=4096:return encoded
-        largest=None
-        for row in summary.get('cases',[]):
-            candidates=[(row,'error')]+[(row[stream],'text') for stream in ['stdout','stderr'] if stream in row]
-            for obj,key in candidates:
-                if isinstance(obj.get(key),str) and len(obj[key])>16 and (largest is None or len(obj[key])>len(largest[0][largest[1]])):largest=(obj,key)
-        require(largest is not None,'Safe summary overhead exceeds fixed cap')
-        obj,key=largest;obj[key]=obj[key][:max(16,len(obj[key])//2)];summary['summary_text_truncated']=True
+def origins(exc):
+    out=[];seen=set()
+    while exc is not None and id(exc) not in seen and len(out)<4:
+        seen.add(id(exc));frames=[];tb=exc.__traceback__
+        while tb is not None:
+            frames.append({'function':re.sub('[^A-Za-z0-9_<>]','?',tb.tb_frame.f_code.co_name)[:64],'line':tb.tb_lineno});tb=tb.tb_next
+        out.append({'exception_type':type(exc).__name__,'errno':getattr(exc,'errno',None),'frames':frames[-6:]})
+        exc=exc.__cause__ if exc.__cause__ is not None else exc.__context__
+    return out
 
 def main():
-    summary={'schema':1,'diagnostic':'fixed-NONSECRET-helper-capability-only','workflow_head':os.environ.get('GITHUB_SHA'),
-             'product_cases':0,'profiles':0,'models':0,'python_version':safe_text(sys.version,128),'machine':safe_text(platform.machine(),32),'cases':[]}
+    result={'schema':1,'diagnostic':'fixed-NONSECRET-signal-operation-only','workflow_head':os.environ.get('GITHUB_SHA'),'product_cases':0,'profiles':0,'crypto_calls':0,'models':0,'signal_events':[]}
+    original=os.killpg
     try:
-        require(platform.system()=='Darwin' and platform.machine()=='x86_64','Native standard Intel Mac required')
-        require(digest(HERE/'public-recipient.pem')==RECIPIENT_SHA,'Public recipient certificate differs')
+        require(platform.system()=='Darwin' and platform.machine()=='x86_64','Native Intel Mac required')
         work=private_work()
-        summary['cases'].append(run_case(work,'direct-true',['/usr/bin/true'],False))
-        summary['cases'].append(run_case(work,'wrapped-true',['/usr/bin/true'],True))
-        summary['cases'].append(run_case(work,'wrapped-python',[sys.executable,'-B','-c','print("nonsecret-probe")'],True))
-        fixed=work/'fixed-nonsecret-input.txt';fixed.write_bytes(FIXED_INPUT);cipher=work/'wrapped-cms'/'fixed-nonsecret-output.cms'
-        summary['cases'].append(run_case(work,'wrapped-cms',['/usr/bin/openssl','cms','-encrypt','-binary','-aes-256-cbc','-outform','DER','-in',str(fixed),'-out',str(cipher),'-recip',str(HERE/'public-recipient.pem'),'-keyopt','rsa_padding_mode:oaep','-keyopt','rsa_oaep_md:sha256','-keyopt','rsa_mgf1_md:sha256'],True,controlled_output=cipher))
-        summary['status']='all-fixed-cases-passed' if all(x.get('exit_code')==0 for x in summary['cases']) else 'fixed-case-failure-observed'
-    except BaseException as exc:summary.update(status='safe-preflight-failure',exception_type=type(exc).__name__,error=safe_exception(exc))
-    print(PREFIX+compact_summary(summary))
-    return 0 if summary['status']=='all-fixed-cases-passed' else 1
+        def record_signal(pgid,sig):
+            row={'signal_number':int(sig),'signal_name':signal.Signals(sig).name,'before_call':group_snapshot(pgid,work)};result['signal_events'].append(row)
+            try:
+                value=original(pgid,sig);row['success']=True;return value
+            except BaseException as exc:
+                row.update(success=False,exception_type=type(exc).__name__,errno=getattr(exc,'errno',None));raise
+        os.killpg=record_signal
+        result['state']='before-wrapped-true'
+        try:
+            value=private_command(['/usr/bin/true'],work,'wrapped-true',timeout=10)
+            result.update(state='helper-returned',exit_code=value['exit_code'])
+        except BaseException as exc:result.update(state='helper-raised',exception_origins=origins(exc))
+    except BaseException as exc:result.update(state='probe-preflight-raised',exception_origins=origins(exc))
+    finally:os.killpg=original
+    result['killpg_restored']=os.killpg is original
+    result['status']='fixed-case-passed' if result.get('exit_code')==0 else 'fixed-case-failure-observed'
+    encoded=json.dumps(result,separators=(',',':'));require(len((PREFIX+encoded+'\n').encode())<=4096,'Bounded public summary required')
+    print(PREFIX+encoded);return 0 if result['status']=='fixed-case-passed' else 1
 if __name__=='__main__':raise SystemExit(main())
