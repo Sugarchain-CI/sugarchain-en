@@ -8,12 +8,13 @@
 
 #include <boost/test/unit_test.hpp>
 
-#if defined(__APPLE__) && defined(__x86_64__)
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
 #include <array>
 #include <memory>
 #endif
 #include <functional>
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
 #include <future>
 #endif
 #include <mutex>
@@ -371,7 +372,8 @@ BOOST_AUTO_TEST_CASE(serial_callbacks_resume_after_exception_and_stop)
     BOOST_CHECK_EQUAL_COLLECTIONS(order.begin(), order.end(), expected.begin(), expected.end());
 }
 
-#if defined(__APPLE__) && defined(__x86_64__)
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
 BOOST_AUTO_TEST_CASE(serial_callbacks_yield_to_ready_scheduler_tasks)
 {
     constexpr int queued_callbacks{32};
@@ -399,7 +401,11 @@ BOOST_AUTO_TEST_CASE(serial_callbacks_yield_to_ready_scheduler_tasks)
     scheduler.scheduleFromNow([&] { callbacks_before_other_task = order.size(); }, 0ms);
     // Expire the callback turn while its first callback is held. Increasing the
     // burst limit must not postpone an already ready task past this deadline.
-    std::this_thread::sleep_for(2ms);
+    // Use the same elapsed steady-clock predicate as the callback turn.
+    const auto release_at{std::chrono::steady_clock::now() + 2ms};
+    while (std::chrono::steady_clock::now() < release_at) {
+        std::this_thread::sleep_until(release_at);
+    }
     release_first.set_value();
     const auto drain_status{finished.wait_for(5s)};
     scheduler.stop();
@@ -411,6 +417,37 @@ BOOST_AUTO_TEST_CASE(serial_callbacks_yield_to_ready_scheduler_tasks)
     BOOST_CHECK_EQUAL(callbacks_before_other_task, 0U);
     BOOST_REQUIRE_EQUAL(order.size(), queued_callbacks);
     for (size_t i{0}; i < order.size(); ++i) BOOST_CHECK_EQUAL(order[i], i + 1);
+}
+
+BOOST_AUTO_TEST_CASE(serial_callbacks_stop_before_next_callback)
+{
+    CScheduler scheduler;
+    SerialTaskRunner runner{scheduler};
+    std::vector<int> order;
+    std::promise<void> first_started, release_first;
+    auto first_ready{first_started.get_future()};
+    auto gate{release_first.get_future()};
+    runner.insert([&] {
+        order.push_back(1);
+        first_started.set_value();
+        gate.wait();
+    });
+    for (int i{2}; i <= 5; ++i) runner.insert([&, i] { order.push_back(i); });
+    std::thread worker{[&] { scheduler.serviceQueue(); }};
+    const auto wake_status{first_ready.wait_for(5s)};
+    // A stop during a callback must leave later callbacks for explicit draining.
+    scheduler.stop();
+    release_first.set_value();
+    worker.join();
+    const size_t stopped_count{order.size()};
+    const size_t pending_count{runner.size()};
+    runner.flush();
+
+    BOOST_CHECK(wake_status == std::future_status::ready);
+    BOOST_CHECK_EQUAL(stopped_count, 1U);
+    BOOST_CHECK_EQUAL(pending_count, 4U);
+    const std::vector<int> expected{1, 2, 3, 4, 5};
+    BOOST_CHECK_EQUAL_COLLECTIONS(order.begin(), order.end(), expected.begin(), expected.end());
 }
 
 BOOST_AUTO_TEST_CASE(serial_callbacks_wake_append_and_drain)
