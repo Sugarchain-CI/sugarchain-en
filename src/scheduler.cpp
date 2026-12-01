@@ -428,14 +428,26 @@ void ValidationTaskRunner::Run(bool drain)
             continue;
         }
 
+#if defined(__APPLE__) && defined(__x86_64__)
+        std::function<void()> callback;
+        callback.swap(m_pending.front());
+#else
         auto callback{std::move(m_pending.front())};
+#endif
         m_pending.pop_front();
         if (m_capacity_waiters != 0 && m_pending.size() <= m_capacity_wait_limit) {
             m_capacity.notify_all();
         }
         {
             REVERSE_LOCK(lock, m_mutex);
+#if defined(__APPLE__) && defined(__x86_64__)
+            // A moved-from std::function can retain its target. Exchange with
+            // an empty wrapper so the final owner is destroyed before relock.
+            std::function<void()> task;
+            task.swap(callback);
+#else
             auto task{std::move(callback)};
+#endif
             task();
         }
     }
