@@ -106,8 +106,11 @@ public:
 
 private:
 #if defined(__APPLE__) && defined(__x86_64__)
-    friend class SerialTaskRunner;
     friend struct SchedulerWaiterTestAccess;
+#endif
+#if (defined(__APPLE__) && defined(__x86_64__)) || \
+    (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
+    friend class SerialTaskRunner;
 
     bool StopRequested() const EXCLUSIVE_LOCKS_REQUIRED(!newTaskMutex)
     {
@@ -154,8 +157,10 @@ private:
     std::list<std::function<void()>> m_callbacks_pending GUARDED_BY(m_callbacks_mutex);
 #endif
     bool m_are_callbacks_running GUARDED_BY(m_callbacks_mutex) = false;
-#ifdef __APPLE__
+#if defined(__APPLE__) || (defined(WIN32) && defined(__MINGW32__) && defined(_UCRT) && (defined(__x86_64__) || defined(_M_X64)))
     bool m_process_queue_scheduled GUARDED_BY(m_callbacks_mutex){false};
+#endif
+#ifdef __APPLE__
     std::condition_variable m_capacity;
     size_t m_capacity_waiters GUARDED_BY(m_callbacks_mutex){0};
     size_t m_capacity_wait_limit GUARDED_BY(m_callbacks_mutex){0};

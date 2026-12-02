@@ -131,6 +131,12 @@ class BlockDataCopier:
             data[i] ^= self.xor_key[(i + offset) % len(self.xor_key)]
         return bytes(data)
 
+    def read_block_data(self, f, size):
+        data = self.read_xored(f, size)
+        if len(data) != size:
+            raise RuntimeError("Truncated block data")
+        return data
+
     def writeBlock(self, inhdr, blk_hdr, rawblock):
         blockSizeOnDisk = len(inhdr) + len(blk_hdr) + len(rawblock)
         if not self.fileOutput and ((self.outsz + blockSizeOnDisk) > self.maxOutSz):
@@ -183,7 +189,7 @@ class BlockDataCopier:
         '''Fetch block contents from disk given extents'''
         with open(self.inFileName(extent.fn), "rb") as f:
             f.seek(extent.offset)
-            return self.read_xored(f, extent.size)
+            return self.read_block_data(f, extent.size)
 
     def copyOneBlock(self):
         '''Find the next block to be written in the input, and copy it to the output.'''
@@ -204,12 +210,13 @@ class BlockDataCopier:
                 print("Input file " + fname)
                 try:
                     self.inF = open(fname, "rb")
-                except IOError:
-                    print("Premature end of block data")
-                    return
+                except IOError as e:
+                    raise RuntimeError("Premature end of block data") from e
 
             inhdr = self.read_xored(self.inF, 8)
-            if (not inhdr or (inhdr[0] == "\0")):
+            # A short final header cannot contain another complete record. Do not
+            # rewind it: seeking back seven bytes would stop making progress.
+            if len(inhdr) < 8:
                 self.inF.close()
                 self.inF = None
                 self.inFn = self.inFn + 1
@@ -225,7 +232,9 @@ class BlockDataCopier:
             inLenLE = inhdr[4:]
             su = struct.unpack("<I", inLenLE)
             inLen = su[0] - 80 # length without header
-            blk_hdr = self.read_xored(self.inF, 80)
+            if inLen < 0:
+                raise RuntimeError("Invalid block size")
+            blk_hdr = self.read_block_data(self.inF, 80)
             inExtent = BlockExtent(self.inFn, self.inF.tell(), inhdr, blk_hdr, inLen)
 
             self.hash_str = calc_hash_str(blk_hdr)
@@ -242,7 +251,7 @@ class BlockDataCopier:
 
             if self.blkCountOut == blkHeight:
                 # If in-order block, just copy
-                rawblock = self.read_xored(self.inF, inLen)
+                rawblock = self.read_block_data(self.inF, inLen)
                 self.writeBlock(inhdr, blk_hdr, rawblock)
 
                 # See if we can catch up to prior out-of-order blocks
@@ -255,7 +264,7 @@ class BlockDataCopier:
                     # If there is space in the cache, read the data
                     # Reading the data in file sequence instead of seeking and fetching it later is preferred,
                     # but we don't want to fill up memory
-                    self.outOfOrderData[blkHeight] = self.read_xored(self.inF, inLen)
+                    self.outOfOrderData[blkHeight] = self.read_block_data(self.inF, inLen)
                     self.outOfOrderSize += inLen
                 else: # If no space in cache, seek forward
                     self.inF.seek(inLen, os.SEEK_CUR)
