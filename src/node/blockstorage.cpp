@@ -1519,8 +1519,9 @@ bool BlockManager::WriteFileCache::Keep(AutoFile& file, int file_num)
     m_file_num = file_num;
 #if defined(__APPLE__) && defined(__x86_64__)
     if (std::ferror(m_file)) RecordError();
-    if (m_write_error || m_pending_bytes >= MAX_PENDING_BYTES) return Flush();
-    return true;
+    // Completed records must also be visible to independent file readers.
+    // Retain the handle and cursor; durable commits stay at existing flush points.
+    return Flush();
 #else
     // Publish bytes to other handles before exposing the record's index.
     // The block manager still commits them to disk at the usual flush points.
