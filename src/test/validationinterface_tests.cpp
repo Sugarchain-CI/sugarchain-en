@@ -108,6 +108,7 @@ BOOST_AUTO_TEST_CASE(queued_empty_removals_preserve_fifo_and_registration)
         void MempoolTransactionsRemovedForBlock(const std::vector<RemovedMempoolTransactionInfo>& removed, unsigned height) override
         {
             std::vector<Txid> txids;
+            txids.reserve(removed.size());
             for (const auto& tx : removed) txids.push_back(tx.info.m_tx->GetHash());
             received.emplace_back(height, std::move(txids));
         }

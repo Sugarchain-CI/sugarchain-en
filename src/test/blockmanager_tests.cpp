@@ -18,6 +18,9 @@
 #include <streams.h>
 #include <undo.h>
 #if defined(__APPLE__) && defined(__x86_64__)
+#include <hash.h>
+
+#include <cstdio>
 #include <unistd.h>
 #endif
 
@@ -49,6 +52,14 @@ struct BlockManagerTestAccess {
         LOCK(manager.cs_LastBlockFile);
         return (undo ? manager.m_undo_writer : manager.m_block_writer).m_pending_bytes;
     }
+    static AutoFile OpenExternal(const BlockManager& manager, const FlatFilePos& pos, bool undo = false)
+    {
+        const auto path{(undo ? manager.m_undo_file_seq : manager.m_block_file_seq).FileName(pos)};
+        std::unique_ptr<FILE, decltype(&std::fclose)> reader{fsbridge::fopen(path, "rb"), std::fclose};
+        BOOST_REQUIRE(reader);
+        BOOST_REQUIRE_EQUAL(std::fseek(reader.get(), pos.nPos, SEEK_SET), 0);
+        return AutoFile{reader.release(), manager.m_obfuscation};
+    }
     static size_t DirtyFiles(BlockManager& manager) { return manager.m_dirty_fileinfo.size(); }
     static size_t DirtyIndexes(BlockManager& manager) { return manager.m_dirty_blockindex.size(); }
     static bool Close(BlockManager& manager, int file_num = -1)
@@ -64,6 +75,11 @@ struct BlockManagerTestAccess {
         BOOST_REQUIRE(manager.m_block_writer.m_file);
         BOOST_REQUIRE(::dup2(::fileno(reader), ::fileno(manager.m_block_writer.m_file)) >= 0);
         BOOST_REQUIRE_EQUAL(std::fclose(reader), 0);
+        // Force a real stdio failure even when all completed records were published.
+        const bool write_failed{std::fputc(0, manager.m_block_writer.m_file) == EOF};
+        const bool flush_failed{std::fflush(manager.m_block_writer.m_file) != 0};
+        BOOST_REQUIRE(write_failed || flush_failed);
+        BOOST_REQUIRE(std::ferror(manager.m_block_writer.m_file));
     }
     static bool WriteUndo(BlockManager& manager, const CBlockUndo& undo, BlockValidationState& state, CBlockIndex& index) EXCLUSIVE_LOCKS_REQUIRED(cs_main)
     {
@@ -1098,8 +1114,15 @@ BOOST_FIXTURE_TEST_CASE(buffered_block_read_visibility, BufferedBlockStorageSetu
     block.nVersion = 7;
     const auto first{blockman.WriteBlock(block, 1)};
     BOOST_REQUIRE(!first.IsNull());
-    BOOST_REQUIRE_GT(node::BlockManagerTestAccess::Pending(blockman), 0U);
-    // The independent indexed reader must see the pending, XOR-obfuscated record.
+    BOOST_CHECK_EQUAL(node::BlockManagerTestAccess::Pending(blockman), 0U);
+    // A fresh external handle must see a completed record without a cache read/flush.
+    {
+        auto external{node::BlockManagerTestAccess::OpenExternal(blockman, first)};
+        CBlock read;
+        external >> TX_WITH_WITNESS(read);
+        BOOST_CHECK_EQUAL(read.nVersion, 7);
+    }
+    // The indexed reader must still see the XOR-obfuscated record.
     auto file{blockman.OpenBlockFile(first, true)};
     BOOST_REQUIRE(!file.IsNull());
     CBlock read;
@@ -1109,7 +1132,13 @@ BOOST_FIXTURE_TEST_CASE(buffered_block_read_visibility, BufferedBlockStorageSetu
     BOOST_REQUIRE(blockman.ReadRawBlock(first));
     block.nVersion = 8;
     const auto second{blockman.WriteBlock(block, 2)};
-    BOOST_REQUIRE_GT(node::BlockManagerTestAccess::Pending(blockman), 0U);
+    BOOST_CHECK_EQUAL(node::BlockManagerTestAccess::Pending(blockman), 0U);
+    {
+        auto external{node::BlockManagerTestAccess::OpenExternal(blockman, second)};
+        CBlock read;
+        external >> TX_WITH_WITNESS(read);
+        BOOST_CHECK_EQUAL(read.nVersion, 8);
+    }
     // This also exercises a previously cached positional read handle.
     const auto raw{blockman.ReadRawBlock(second)};
     BOOST_REQUIRE(raw);
@@ -1135,7 +1164,17 @@ BOOST_FIXTURE_TEST_CASE(buffered_undo_read_visibility, BufferedBlockStorageSetup
     undo.vtxundo.emplace_back();
     BlockValidationState state;
     BOOST_REQUIRE(node::BlockManagerTestAccess::WriteUndo(blockman, undo, state, index));
-    BOOST_REQUIRE_GT(node::BlockManagerTestAccess::Pending(blockman, true), 0U);
+    BOOST_CHECK_EQUAL(node::BlockManagerTestAccess::Pending(blockman, true), 0U);
+    {
+        auto external{node::BlockManagerTestAccess::OpenExternal(blockman, index.GetUndoPos(), true)};
+        CBlockUndo read;
+        uint256 checksum;
+        external >> read >> checksum;
+        BOOST_REQUIRE_EQUAL(read.vtxundo.size(), undo.vtxundo.size());
+        HashWriter hasher;
+        hasher << previous_hash << undo;
+        BOOST_CHECK(checksum == hasher.GetHash());
+    }
     CBlockUndo read;
     BOOST_REQUIRE(blockman.ReadBlockUndo(read, index));
     BOOST_CHECK_EQUAL(read.vtxundo.size(), undo.vtxundo.size());

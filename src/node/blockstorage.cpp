@@ -31,7 +31,9 @@
 #include <util/check.h>
 #include <util/expected.h>
 #include <util/fs.h>
+#if defined(__APPLE__) && defined(__x86_64__)
 #include <util/fs_helpers.h>
+#endif
 #include <util/log.h>
 #include <util/obfuscation.h>
 #include <util/overflow.h>
@@ -70,9 +72,11 @@
 #include <utility>
 
 #ifdef __APPLE__
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
-#if defined(WIN32) && (defined(__x86_64__) || defined(_M_X64))
+#ifdef WIN32
+#include <cstring>
 #include <io.h>
 #include <windows.h>
 #endif
@@ -509,6 +513,32 @@ std::string CBlockFileInfo::ToString() const
 } // namespace kernel
 
 namespace node {
+
+#if defined(WIN32) || defined(__APPLE__)
+namespace {
+bool CachedBlockFileMatchesPath(std::FILE* file, const fs::path& path)
+{
+#ifdef WIN32
+    const int descriptor{::_fileno(file)};
+    const HANDLE cached{descriptor >= 0 ? reinterpret_cast<HANDLE>(::_get_osfhandle(descriptor)) : INVALID_HANDLE_VALUE};
+    if (cached == INVALID_HANDLE_VALUE) return false;
+    const HANDLE current{::CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+    if (current == INVALID_HANDLE_VALUE) return false;
+    FILE_ID_INFO cached_id{}, current_id{};
+    const bool success{::GetFileInformationByHandleEx(cached, FileIdInfo, &cached_id, sizeof(cached_id)) &&
+        ::GetFileInformationByHandleEx(current, FileIdInfo, &current_id, sizeof(current_id))};
+    ::CloseHandle(current);
+    return success && cached_id.VolumeSerialNumber == current_id.VolumeSerialNumber &&
+        std::memcmp(cached_id.FileId.Identifier, current_id.FileId.Identifier, sizeof(cached_id.FileId.Identifier)) == 0;
+#else
+    struct stat cached{}, current{};
+    return ::fstat(::fileno(file), &cached) == 0 && ::stat(path.c_str(), &current) == 0 &&
+        cached.st_dev == current.st_dev && cached.st_ino == current.st_ino;
+#endif
+}
+} // namespace
+#endif
 
 bool CBlockIndexWorkComparator::operator()(const CBlockIndex* pa, const CBlockIndex* pb) const
 {
@@ -1423,6 +1453,9 @@ AutoFile BlockManager::WriteFileCache::Open(const FlatFileSeq& sequence, const F
         return AutoFile{nullptr};
     }
 #endif
+    if (m_file && pos.nFile == m_file_num && !CachedBlockFileMatchesPath(m_file, sequence.FileName(pos))) {
+        if (!Close()) return AutoFile{nullptr};
+    }
     if (m_file && pos.nFile == m_file_num) {
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
         // Reuse the current writer position when appending contiguously.
@@ -1486,8 +1519,9 @@ bool BlockManager::WriteFileCache::Keep(AutoFile& file, int file_num)
     m_file_num = file_num;
 #if defined(__APPLE__) && defined(__x86_64__)
     if (std::ferror(m_file)) RecordError();
-    if (m_write_error || m_pending_bytes >= MAX_PENDING_BYTES) return Flush();
-    return true;
+    // Completed records must also be visible to independent file readers.
+    // Retain the handle and cursor; durable commits stay at existing flush points.
+    return Flush();
 #else
     // Publish bytes to other handles before exposing the record's index.
     // The block manager still commits them to disk at the usual flush points.
@@ -1756,6 +1790,14 @@ bool BlockManager::WriteBlockUndo(const CBlockUndo& blockundo, BlockValidationSt
 #endif
 
 #if defined(WIN32) || defined(__APPLE__)
+        if (!m_opts.keep_block_files_open) {
+            if (file.fclose() != 0) {
+                LogError("Failed to close block undo file %s: %s", pos.ToString(), SysErrorString(errno));
+                return FatalError(m_opts.notifications, state, _("Failed to close block undo file."));
+            }
+        } else
+#endif
+#if defined(WIN32) || defined(__APPLE__)
         if (!m_undo_writer.Keep(file, pos.nFile)) {
             LogError("Failed to flush block undo file %s: %s", pos.ToString(), SysErrorString(errno));
             return FatalError(m_opts.notifications, state, _("Failed to write undo data."));
@@ -1874,6 +1916,8 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlock(const FlatFilePos& p
     }
 #if defined(WIN32) && (defined(__x86_64__) || defined(_M_X64))
     LOCK(cs_LastBlockFile);
+    if (m_block_read_stream && m_block_read_stream_num == pos.nFile &&
+        !CachedBlockFileMatchesPath(m_block_read_stream.get(), m_block_file_seq.FileName(pos))) CloseBlockReadStream();
     if (!m_block_read_stream || m_block_read_stream_num != pos.nFile) {
         CloseBlockReadStream();
         m_block_read_stream.reset(m_block_file_seq.Open({pos.nFile, 0}, /*read_only=*/true));
@@ -1883,9 +1927,14 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlock(const FlatFilePos& p
         }
         m_block_read_stream_num = pos.nFile;
     }
-    auto result{ReadRawBlockImpl(pos, block_part)};
-    if (!result && result.error() == ReadRawError::IO) CloseBlockReadStream();
-    return result;
+    try {
+        auto result{ReadRawBlockImpl(pos, block_part)};
+        if (!m_opts.keep_block_files_open || (!result && result.error() == ReadRawError::IO)) CloseBlockReadStream();
+        return result;
+    } catch (...) {
+        if (!m_opts.keep_block_files_open) CloseBlockReadStream();
+        throw;
+    }
 }
 
 // Windows supplies its retained stream to the common raw record parser.
@@ -1904,6 +1953,8 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlockImpl(const FlatFilePo
             return util::Unexpected{ReadRawError::IO};
         }
 #endif
+        if (m_block_read_file && m_block_read_file_num == pos.nFile &&
+            !CachedBlockFileMatchesPath(m_block_read_file.get(), m_block_file_seq.FileName(pos))) m_block_read_file.reset();
         if (!m_block_read_file || m_block_read_file_num != pos.nFile) {
             auto* opened{m_block_file_seq.Open({pos.nFile, 0}, /*read_only=*/true)};
             if (!opened) {
@@ -1918,6 +1969,7 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlockImpl(const FlatFilePo
             m_block_read_file_num = pos.nFile;
         }
         read_handle = m_block_read_file;
+        if (!m_opts.keep_block_files_open) m_block_read_file.reset();
     }
 
     const int fd{::fileno(read_handle.get())};
@@ -2142,6 +2194,15 @@ FlatFilePos BlockManager::WriteBlock(const CBlock& block, int nHeight)
     }
 #endif
 
+#if defined(WIN32) || defined(__APPLE__)
+    if (!m_opts.keep_block_files_open) {
+        if (file.fclose() != 0) {
+            LogError("Failed to close block file %s: %s", pos.ToString(), SysErrorString(errno));
+            m_opts.notifications.fatalError(_("Failed to close file when writing block."));
+            return FlatFilePos();
+        }
+    } else
+#endif
 #if defined(WIN32) || defined(__APPLE__)
     if (!m_block_writer.Keep(file, pos.nFile)) {
         LogError("Failed to flush block file %s: %s", pos.ToString(), SysErrorString(errno));

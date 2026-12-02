@@ -10,7 +10,7 @@ on:
   # See: https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#push.
   push:
     branches:
-      - '**'
+      - main
     tags-ignore:
       - '**'
 
@@ -18,12 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name != 'pull_request' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
   CI_FAILFAST_TEST_LEAVE_DANGLING: 1  # GHA does not care about dangling processes and setting this variable avoids killing the CI script itself on error
-  REPO_USE_WARP_RUNNERS: 'bitcoin/bitcoin' # Use warp runners for this repo, instead of falling back to the slow GHA runners
+  REPO_USE_WARP_RUNNERS: '' # Use standard GitHub-hosted runners only
 
 defaults:
   run:
@@ -33,6 +33,7 @@ defaults:
 
 jobs:
   runners:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     name: '[meta] determine runners'
     runs-on: ubuntu-slim
     outputs:
@@ -98,7 +99,7 @@ jobs:
       BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
       TEST_RUNNER_TIMEOUT_FACTOR: 40
       TEST_RUNNER_PORT_MIN: "14000"  # Use a larger port range to avoid colliding with other CI services.
-    if: github.event_name == 'pull_request' && github.event.pull_request.commits != 1
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (github.event_name == 'pull_request' && github.event.pull_request.commits != 1) }}
     timeout-minutes: 360  # Use maximum time, see https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idtimeout-minutes.
     steps:
       - name: Determine fetch depth
@@ -151,7 +152,7 @@ jobs:
   test-each-commit:
     name: 'test ancestor commits'
     needs: test-ancestor-batch
-    if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.commits != 1
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.commits != 1) }}
     runs-on: ubuntu-slim
     steps:
       - name: Check all ancestor batches
@@ -163,28 +164,46 @@ jobs:
     name: ${{ matrix.job-name }}
     # Use any image to support the xcode-select below, but hardcode version to avoid silent upgrades (and breaks).
     # See: https://github.com/actions/runner-images#available-images.
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
 
-    # When a contributor maintains a fork of the repo, any pull request they make
-    # to their own fork, or to the main repository, will trigger two CI runs:
-    # one for the branch push and one for the pull request.
-    # This can be avoided by setting SKIP_BRANCH_PUSH=true as a custom env variable
-    # in Github repository settings.
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    # Run heavy checks in the CI organization only. Main pushes always run the
+    # complete matrix; unrelated branch pushes do not trigger this workflow.
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
-    timeout-minutes: 120
+    timeout-minutes: 240
 
     strategy:
       fail-fast: false
       matrix:
-        job-type: [standard, fuzz]
         include:
-          - job-type: standard
+          - arch: arm64
+            runner: macos-15
+            llvm-formula: llvm@20
+            experimental-flags: ''
+            job-type: standard
             file-env: './ci/test/00_setup_env_mac_native.sh'
-            job-name: 'macOS native'
-          - job-type: fuzz
+            job-name: 'macOS native Apple Silicon, CLI and Qt'
+          - arch: arm64
+            runner: macos-15
+            llvm-formula: llvm@20
+            experimental-flags: ''
+            job-type: fuzz
             file-env: './ci/test/00_setup_env_mac_native_fuzz.sh'
-            job-name: 'macOS native, fuzz'
+            job-name: 'macOS native Apple Silicon, fuzz'
+          - arch: x86_64
+            runner: macos-15-intel
+            llvm-formula: llvm@18
+            experimental-flags: -fexperimental-library
+            job-type: standard
+            file-env: './ci/test/00_setup_env_mac_native.sh'
+            job-name: 'macOS native Intel, CLI and Qt'
+          - arch: x86_64
+            runner: macos-15-intel
+            llvm-formula: llvm@18
+            experimental-flags: -fexperimental-library
+            job-type: fuzz
+            file-env: './ci/test/00_setup_env_mac_native_fuzz.sh'
+            job-name: 'macOS native Intel, fuzz'
 
     env:
       DANGER_RUN_CI_ON_HOST: 1
@@ -200,14 +219,12 @@ jobs:
           # Ensure the latest merged pull request state is used, even on re-runs.
           ref: &CHECKOUT_REF_TMPL ${{ github.event_name == 'pull_request' && github.ref || '' }}
 
-      - name: Clang version
+      - name: Select native macOS SDK
         run: |
-          # Use the latest Xcode supported by the version of macOS denoted in
-          # doc/release-notes-empty-template.md and providing at least the
-          # minimum clang version denoted in doc/dependencies.md.
-          # See: https://developer.apple.com/documentation/xcode-release-notes/xcode-16_2-release-notes
-          sudo xcode-select --switch /Applications/Xcode_16.2.app
-          clang --version
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          sudo xcode-select --switch /Applications/Xcode_16.4.app
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
 
       - name: Install Homebrew packages
         env:
@@ -216,6 +233,56 @@ jobs:
           # A workaround for "The `brew link` step did not complete successfully" error.
           brew install --quiet python@3 || brew link --overwrite python@3
           brew install --quiet coreutils ninja pkgconf ccache boost libevent zeromq qt@6 qrencode capnp
+          if [[ "${{ matrix.arch }}" == arm64 ]]; then
+            brew install --quiet llvm@20
+          else
+            # The Intel image supplies LLVM 18. Never build LLVM from source here.
+            test -x "$(brew --prefix llvm@18)/bin/clang++"
+          fi
+
+      - name: Configure C++20 compiler and runtime
+        run: |
+          # libc++ 20 provides non-experimental stop_token and jthread support.
+          # Intel's preinstalled libc++ 18 provides it with -fexperimental-library.
+          # Keep headers and runtime from the same Homebrew LLVM installation.
+          llvm_prefix=$(brew --prefix "${{ matrix.llvm-formula }}")
+          native_sdk=$(xcrun --sdk macosx --show-sdk-path)
+          test -x "${llvm_prefix}/bin/clang++"
+          test -d "${llvm_prefix}/include/c++/v1"
+          test -f "${llvm_prefix}/lib/c++/libc++.1.dylib"
+          {
+            echo "CC=${llvm_prefix}/bin/clang"
+            echo "CXX=${llvm_prefix}/bin/clang++"
+            echo "OBJCXX=${llvm_prefix}/bin/clang++"
+            echo "SDKROOT=${native_sdk}"
+            echo "CXXFLAGS=-stdlib=libc++ -nostdinc++ -isystem${llvm_prefix}/include/c++/v1 ${{ matrix.experimental-flags }}"
+            echo "OBJCXXFLAGS=-stdlib=libc++ -nostdinc++ -isystem${llvm_prefix}/include/c++/v1 ${{ matrix.experimental-flags }}"
+            echo "LDFLAGS=-L${llvm_prefix}/lib/c++ -Wl,-rpath,${llvm_prefix}/lib/c++"
+          } >> "$GITHUB_ENV"
+          echo "${llvm_prefix}/bin" >> "$GITHUB_PATH"
+          "${llvm_prefix}/bin/clang++" --version
+          cat > "${RUNNER_TEMP}/native-jthread.cpp" <<'CPP'
+          #include <stop_token>
+          #include <thread>
+          #if !defined(__cpp_lib_jthread) || __cpp_lib_jthread < 201911L
+          #error A complete C++20 joining-thread implementation is required
+          #endif
+          int main()
+          {
+              std::jthread worker{[](std::stop_token) {}};
+              worker.request_stop();
+              worker.join();
+          }
+          CPP
+          "${llvm_prefix}/bin/clang++" -std=c++20 -stdlib=libc++ ${{ matrix.experimental-flags }} -nostdinc++ \
+            -isystem "${llvm_prefix}/include/c++/v1" -isysroot "$native_sdk" \
+            "${RUNNER_TEMP}/native-jthread.cpp" -L"${llvm_prefix}/lib/c++" \
+            -Wl,-rpath,"${llvm_prefix}/lib/c++" -o "${RUNNER_TEMP}/native-jthread"
+          otool -L "${RUNNER_TEMP}/native-jthread"
+          "${RUNNER_TEMP}/native-jthread"
+
+      - name: Build native CapnProto with the selected C++ runtime
+        run: ./ci/test/03_setup_native_capnp.sh
 
       - name: Set Ccache directory
         run: echo "CCACHE_DIR=${RUNNER_TEMP}/ccache_dir" >> "$GITHUB_ENV"
@@ -225,8 +292,8 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ github.job }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
-          restore-keys: ${{ github.job }}-${{ matrix.job-type }}-ccache-
+          key: ${{ github.job }}-${{ matrix.arch }}-${{ matrix.llvm-formula }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
+          restore-keys: ${{ github.job }}-${{ matrix.arch }}-${{ matrix.llvm-formula }}-${{ matrix.job-type }}-ccache-
 
       - name: Create git archive
         run: |
@@ -237,9 +304,19 @@ jobs:
       - name: CI script
         run: |
           cd repo_archive
-          ./ci/test_run_all.sh
+          # Native profiles set their own executable link flags. Append matching
+          # libc++ flags after sourcing them, preserving the original tests.
+          cat > "${RUNNER_TEMP}/native-ci-env.sh" <<'ENV'
+          source "${SUGARCHAIN_MAC_ENV}"
+          test -n "${SUGARCHAIN_NATIVE_CAPNP_PREFIX}"
+          export PATH="${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/bin:${PATH}"
+          export PKG_CONFIG_PATH="${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+          export OBJCXXFLAGS="${CXXFLAGS}"
+          export BITCOIN_CONFIG="${BITCOIN_CONFIG} -DCapnProto_DIR='${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/lib/cmake/CapnProto' -DCAPNP_EXECUTABLE='${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/bin/capnp' -DCAPNPC_CXX_EXECUTABLE='${SUGARCHAIN_NATIVE_CAPNP_PREFIX}/bin/capnpc-c++' -DCMAKE_CXX_FLAGS='${CXXFLAGS}' -DCMAKE_OBJCXX_FLAGS='${OBJCXXFLAGS}' -DCMAKE_EXE_LINKER_FLAGS='${LDFLAGS} -Wl,-stack_size -Wl,0x80000' -DCMAKE_SHARED_LINKER_FLAGS='${LDFLAGS}' -DCMAKE_MODULE_LINKER_FLAGS='${LDFLAGS}'"
+          ENV
+          FILE_ENV="${RUNNER_TEMP}/native-ci-env.sh" ./ci/test_run_all.sh
         env:
-          FILE_ENV: ${{ matrix.file-env }}
+          SUGARCHAIN_MAC_ENV: ${{ matrix.file-env }}
 
       - name: Save Ccache cache
         uses: actions/cache/save@v5
@@ -247,13 +324,13 @@ jobs:
         with:
           path: ${{ env.CCACHE_DIR }}
           # https://github.com/actions/cache/blob/main/tips-and-workarounds.md#update-a-cache
-          key: ${{ github.job }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
+          key: ${{ github.job }}-${{ matrix.arch }}-${{ matrix.llvm-formula }}-${{ matrix.job-type }}-ccache-${{ github.run_id }}
 
   windows-native-dll:
     name: ${{ matrix.job-name }}
     runs-on: windows-2025-vs2026
 
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
     env:
       PYTHONUTF8: 1
@@ -360,6 +437,7 @@ jobs:
           py -3 .github/ci-windows.py ${{ matrix.job-type }} run_tests
 
   record-frozen-commit:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     # Record frozen commit, so that the native tests on cross-builds can run on
     # the exact same commit id of the build.
     name: '[meta] record frozen commit'
@@ -377,7 +455,7 @@ jobs:
     name: 'Windows-cross to x86_64, ${{ matrix.crt }}'
     needs: [runners, record-frozen-commit]
     runs-on: ${{ needs.runners.outputs.provider == 'warp' && 'warp-ubuntu-latest-x64-4x' || 'ubuntu-latest' }}
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
     strategy:
       fail-fast: false
@@ -439,6 +517,7 @@ jobs:
             ${{ env.BASE_BUILD_DIR }}/windows-installer-path.txt
 
   windows-native-test:
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' }}
     name: 'Windows, ${{ matrix.crt }}, test cross-built'
     runs-on: windows-2022
     needs: [windows-cross, record-frozen-commit]
@@ -506,7 +585,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: runners
     runs-on: ${{ needs.runners.outputs.provider == 'warp' && matrix.warp-runner || matrix.fallback-runner }}
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     timeout-minutes: ${{ matrix.timeout-minutes }}
 
     env:
@@ -724,7 +803,7 @@ jobs:
     name: 'lint'
     needs: runners
     runs-on: ${{ needs.runners.outputs.provider == 'warp' && 'warp-ubuntu-latest-x64-2x' || 'ubuntu-latest' }}
-    if: ${{ vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     timeout-minutes: 20
     env:
       CONTAINER_NAME: "bitcoin-linter"

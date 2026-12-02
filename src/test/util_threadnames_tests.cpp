@@ -5,6 +5,11 @@
 #include <util/string.h>
 #include <util/threadnames.h>
 
+#ifdef WIN32
+#include <bit>
+#include <windows.h>
+#endif
+
 #include <mutex>
 #include <set>
 #include <string>
@@ -16,6 +21,33 @@
 using util::ToString;
 
 BOOST_AUTO_TEST_SUITE(util_threadnames_tests)
+
+#ifdef WIN32
+BOOST_AUTO_TEST_CASE(util_threadnames_external_utf8)
+{
+    using GetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    const auto get_description{std::bit_cast<GetThreadDescriptionFn>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"))};
+    if (!get_description) return;
+
+    HRESULT result{E_FAIL};
+    std::wstring external_name;
+    std::string internal_name;
+    const std::string name{"probe-\xE2\x98\x83"};
+    std::thread worker{[&] {
+        util::ThreadRename(name);
+        internal_name = util::ThreadGetInternalName();
+        PWSTR description{nullptr};
+        result = get_description(GetCurrentThread(), &description);
+        if (SUCCEEDED(result) && description) external_name = description;
+        if (description) LocalFree(description);
+    }};
+    worker.join();
+    BOOST_CHECK(SUCCEEDED(result));
+    BOOST_CHECK(internal_name == name);
+    BOOST_CHECK(external_name == L"b-probe-\u2603");
+}
+#endif
 
 const std::string TEST_THREAD_NAME_BASE = "test_thread.";
 

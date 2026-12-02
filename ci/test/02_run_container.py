@@ -5,9 +5,11 @@
 
 from pathlib import Path
 import os
+import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -18,6 +20,45 @@ def run(cmd, **kwargs):
         return subprocess.run(cmd, **kwargs)
     except Exception as e:
         sys.exit(str(e))
+
+
+def registry_download_retryable(output):
+    # Match a registry operation and its HTTP status on the same error line.
+    # An apt/compiler failure inside a Dockerfile must not gain extra retries.
+    operations = ("failed to resolve source metadata", "failed to copy: httpReadSeeker",
+                  "failed to fetch anonymous token", "failed to fetch oauth token")
+    status = r"(?:unexpected (?:HTTP )?status(?: code)?[:= ]+|:\s+)(?:429|5\d\d)\b"
+    last_error = next((line for line in reversed(output.splitlines()) if "ERROR:" in line), "")
+    return (any(operation in last_error for operation in operations)
+            and re.search(status, last_error, re.IGNORECASE) is not None)
+
+
+def build_image(cmd, image_name):
+    registry_delays = (30, 60, 120)
+    for attempt in range(len(registry_delays) + 1):
+        # Keep complete logs outside memory, including each failed download.
+        with tempfile.NamedTemporaryFile(prefix="ci-image-build-", suffix=".log",
+                                         dir=os.environ["BASE_ROOT_DIR"], delete=False) as log:
+            print(f"Image build attempt {attempt + 1}: {log.name}", flush=True)
+            print("+ " + shlex.join(cmd), flush=True)
+            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, errors="replace") as process:
+                for line in process.stdout:
+                    print(line, end="", flush=True)
+                    log.write(line.encode("utf-8"))
+                returncode = process.wait()
+            if returncode == 0:
+                return
+            log.flush()
+            log.seek(max(0, log.tell() - 65536))
+            retryable = registry_download_retryable(log.read().decode("utf-8", errors="replace"))
+        if attempt == len(registry_delays) or (attempt > 0 and not retryable):
+            raise subprocess.CalledProcessError(returncode, cmd)
+        # Preserve the original single retry for other image-build failures.
+        delay = registry_delays[attempt] if retryable else 3
+        reason = "registry download HTTP 429/5xx" if retryable else "image build failure"
+        print(f"Retry building {image_name} after {reason}; waiting {delay}s", flush=True)
+        time.sleep(delay)
 
 
 def main():
@@ -79,10 +120,7 @@ def main():
         cmd_build += [os.environ["BASE_READ_ONLY_DIR"]]
 
         print(f"Building {os.environ['CONTAINER_NAME']} image tag to run in")
-        if run(cmd_build, check=False).returncode != 0:
-            print(f"Retry building {os.environ['CONTAINER_NAME']} image tag after failure")
-            time.sleep(3)
-            run(cmd_build)
+        build_image(cmd_build, os.environ["CONTAINER_NAME"])
 
         for suffix in ["ccache", "depends", "depends_sources", "previous_releases"]:
             run(["docker", "volume", "create", f"{os.environ['CONTAINER_NAME']}_{suffix}"], check=False)

@@ -29,7 +29,9 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#if defined(WIN32) || defined(__APPLE__)
 #include <cstdio>
+#endif
 #include <functional>
 #include <iosfwd>
 #include <limits>
