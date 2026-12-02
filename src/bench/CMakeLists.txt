@@ -89,6 +89,11 @@ install_binary_component(bench_bitcoin INTERNAL)
 # Explicit cold/repeated passes; not installed as a production application.
 add_executable(bench_header_pow header_pow.cpp)
 target_link_libraries(bench_header_pow core_interface bitcoin_common)
+
+# Authentic Mainnet difficulty-context kernel comparison; not a full IBD benchmark.
+add_executable(bench_sugarchain_context sugarchain_context.cpp)
+target_link_libraries(bench_sugarchain_context core_interface bitcoin_common)
+add_windows_application_manifest(bench_sugarchain_context)
 add_windows_application_manifest(bench_header_pow)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_compile_definitions(bench_header_pow PRIVATE ENABLE_YESPOWER_BENCH_WRAP)

@@ -6,9 +6,11 @@
 #ifndef BITCOIN_POW_H
 #define BITCOIN_POW_H
 
+#include <arith_uint256.h>
 #include <consensus/params.h>
 #include <kernel/cs_main.h>
 
+#include <array>
 #include <cstdint>
 #include <cstddef>
 #include <functional>
@@ -35,6 +37,34 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params&);
 /** Exact SugarShield arithmetic, shared by full-history and rolling-sum callers. */
 unsigned int CalculateSugarShieldWorkRequired(const arith_uint256& target_sum, int64_t mtp_span, const Consensus::Params&);
+
+/** Bounded rolling SugarShield state for one immutable, live index batch.
+ * The owner must keep every borrowed index alive and unchanged until Reset or
+ * destruction. Production owns this only inside one cs_main-locked batch.
+ * The global GetNextWorkRequired remains the uncached reference path.
+ */
+class SugarShieldTargetWindow {
+public:
+    static constexpr size_t MAX_WINDOW{510};
+    unsigned int GetNextWorkRequired(const CBlockIndex* last, const CBlockHeader* block,
+                                    const Consensus::Params& params);
+    void Reset();
+
+private:
+    struct Parameters {
+        const Consensus::Params* identity{};
+        uint256 genesis{};
+        uint256 limit{};
+        int64_t window{}, spacing{}, adjust_up{}, adjust_down{};
+        bool operator==(const Parameters&) const = default;
+    };
+    Parameters m_parameters{};
+    std::array<const CBlockIndex*, MAX_WINDOW> m_indexes{};
+    const CBlockIndex* m_last{};
+    const CBlockIndex* m_mtp_lower{};
+    arith_uint256 m_target_sum{};
+    size_t m_oldest{};
+};
 
 /** Check whether a block hash satisfies the proof-of-work requirement specified by nBits */
 bool CheckBlockProofOfWork(const CBlockHeader& header, const Consensus::Params& params, bool cache_result = true);
