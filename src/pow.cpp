@@ -368,6 +368,69 @@ static unsigned int GetSugarShieldWorkRequired(const CBlockIndex* last, const Co
     return CalculateSugarShieldWorkRequired(total, last->GetMedianTimePast() - first->GetMedianTimePast(), params);
 }
 
+void SugarShieldTargetWindow::Reset()
+{
+    m_parameters = {};
+    m_indexes.fill(nullptr);
+    m_last = nullptr;
+    m_mtp_lower = nullptr;
+    m_target_sum = 0;
+    m_oldest = 0;
+}
+
+unsigned int SugarShieldTargetWindow::GetNextWorkRequired(const CBlockIndex* last,
+    const CBlockHeader* block, const Consensus::Params& params)
+{
+    assert(last != nullptr);
+    if (params.nPowAveragingWindow <= 0 || params.nPowAveragingWindow > int64_t{MAX_WINDOW}) {
+        Reset();
+        return ::GetNextWorkRequired(last, block, params);
+    }
+    const Parameters parameters{&params, params.hashGenesisBlock, params.powLimit,
+        params.nPowAveragingWindow, params.nPowTargetSpacing, params.nPowMaxAdjustUp, params.nPowMaxAdjustDown};
+    const size_t window{static_cast<size_t>(params.nPowAveragingWindow)};
+    if (m_parameters != parameters) Reset();
+    if (m_last != last) {
+        if (m_last && last->pprev == m_last &&
+            int64_t{last->nHeight} == int64_t{m_last->nHeight} + 1) {
+            const CBlockIndex* removed{m_indexes[m_oldest]};
+            arith_uint256 target;
+            target.SetCompact(removed->nBits);
+            m_target_sum -= target;
+            target.SetCompact(last->nBits);
+            m_target_sum += target;
+            m_mtp_lower = removed;
+            m_indexes[m_oldest] = last;
+            m_oldest = (m_oldest + 1) % window;
+        } else {
+            Reset();
+            const CBlockIndex* cursor{last};
+            for (size_t i{0}; i < window; ++i) {
+                if (!cursor) {
+                    Reset();
+                    return UintToArith256(params.powLimit).GetCompact();
+                }
+                m_indexes[window - 1 - i] = cursor;
+                arith_uint256 target;
+                target.SetCompact(cursor->nBits);
+                m_target_sum += target;
+                cursor = cursor->pprev;
+            }
+            // The lower MTP endpoint is h-window, outside the target sum.
+            // A last index at height window-1 still returns the PoW limit.
+            if (!cursor) {
+                Reset();
+                return UintToArith256(params.powLimit).GetCompact();
+            }
+            m_mtp_lower = cursor;
+        }
+        m_parameters = parameters;
+        m_last = last;
+    }
+    return CalculateSugarShieldWorkRequired(m_target_sum,
+        last->GetMedianTimePast() - m_mtp_lower->GetMedianTimePast(), params);
+}
+
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params& params)
 {
     assert(pindexLast != nullptr);

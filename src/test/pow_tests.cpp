@@ -13,6 +13,8 @@
 
 #include <boost/test/unit_test.hpp>
 
+#include <vector>
+
 BOOST_FIXTURE_TEST_SUITE(pow_tests, BasicTestingSetup)
 
 /* Test calculation of next difficulty target with no constraints applying */
@@ -220,6 +222,130 @@ BOOST_AUTO_TEST_CASE(ChainParams_TESTNET4_sanity)
 BOOST_AUTO_TEST_CASE(ChainParams_SIGNET_sanity)
 {
     sanity_check_chainparams(*m_node.args, ChainType::SIGNET);
+}
+
+namespace {
+std::vector<CBlockIndex> RollingSugarShieldChain(size_t count, const Consensus::Params& params)
+{
+    std::vector<CBlockIndex> chain(count);
+    for (size_t i{0}; i < count; ++i) {
+        chain[i].pprev = i ? &chain[i - 1] : nullptr;
+        chain[i].nHeight = static_cast<int>(i);
+        chain[i].nTime = 1'600'000'000 + static_cast<uint32_t>(i * 5 + (i % 23 == 0 ? 40 : 0));
+        chain[i].nBits = arith_uint256{UintToArith256(params.powLimit) / arith_uint256{i % 97 + 2}}.GetCompact();
+    }
+    return chain;
+}
+
+void CheckRollingSugarShield(SugarShieldTargetWindow& window, const CBlockIndex& last,
+                            const Consensus::Params& params)
+{
+    CBlockHeader next;
+    next.nTime = last.nTime + 5;
+    BOOST_CHECK_EQUAL(window.GetNextWorkRequired(&last, &next, params),
+                      GetNextWorkRequired(&last, &next, params));
+}
+} // namespace
+
+BOOST_AUTO_TEST_CASE(sugarshield_rolling_sequence_and_repeated_index)
+{
+    const auto params{CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus()};
+    const auto chain{RollingSugarShieldChain(1800, params)};
+    SugarShieldTargetWindow window;
+    for (const auto& index : chain) {
+        CheckRollingSugarShield(window, index, params);
+        if (index.nHeight % 37 == 0) CheckRollingSugarShield(window, index, params);
+    }
+    window.Reset();
+    CBlockHeader next;
+    BOOST_CHECK_EQUAL(window.GetNextWorkRequired(&chain[509], &next, params),
+                      UintToArith256(params.powLimit).GetCompact());
+    CheckRollingSugarShield(window, chain[510], params);
+}
+
+BOOST_AUTO_TEST_CASE(sugarshield_rolling_mtp_excludes_oldest_target)
+{
+    auto params{CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus()};
+    params.nPowAveragingWindow = 2;
+    params.nPowTargetSpacing = 100;
+    auto chain{RollingSugarShieldChain(4, params)};
+    chain[0].nTime = 0;
+    chain[1].nTime = 100;
+    chain[2].nTime = 1000;
+    chain[3].nTime = 2000;
+    const unsigned int bits{arith_uint256{UintToArith256(params.powLimit) / arith_uint256{4}}.GetCompact()};
+    for (auto& index : chain) index.nBits = bits;
+    arith_uint256 target;
+    target.SetCompact(bits);
+    const arith_uint256 sum{target + target};
+    const auto expected{CalculateSugarShieldWorkRequired(sum, 100, params)};
+    const auto wrong_endpoint{CalculateSugarShieldWorkRequired(sum, 0, params)};
+    BOOST_REQUIRE_NE(expected, wrong_endpoint);
+    SugarShieldTargetWindow window;
+    CBlockHeader next;
+    BOOST_CHECK_EQUAL(window.GetNextWorkRequired(&chain[1], &next, params),
+                      UintToArith256(params.powLimit).GetCompact());
+    BOOST_CHECK_EQUAL(window.GetNextWorkRequired(&chain[2], &next, params), expected);
+    CheckRollingSugarShield(window, chain[3], params);
+}
+
+BOOST_AUTO_TEST_CASE(sugarshield_rolling_modular_sum_overflow)
+{
+    auto params{CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus()};
+    params.nPowAveragingWindow = 3;
+    params.powLimit = ArithToUint256(~arith_uint256{0});
+    auto chain{RollingSugarShieldChain(80, params)};
+    for (size_t i{0}; i < chain.size(); ++i) {
+        chain[i].nBits = i % 2 ? 0x2100ffff : 0x207fffff;
+    }
+    SugarShieldTargetWindow window;
+    for (const auto& index : chain) CheckRollingSugarShield(window, index, params);
+}
+
+BOOST_AUTO_TEST_CASE(sugarshield_rolling_forks_discontinuities_and_parameters)
+{
+    auto params{CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus()};
+    auto chain{RollingSugarShieldChain(1000, params)};
+    auto fork{RollingSugarShieldChain(30, params)};
+    fork[0].pprev = &chain[650];
+    for (size_t i{0}; i < fork.size(); ++i) {
+        fork[i].nHeight = static_cast<int>(651 + i);
+        fork[i].nTime = chain[650].nTime + static_cast<uint32_t>(7 * (i + 1));
+    }
+    SugarShieldTargetWindow window;
+    for (const int height : {600, 601, 800, 700, 651}) CheckRollingSugarShield(window, chain[height], params);
+    for (const auto& index : fork) CheckRollingSugarShield(window, index, params);
+    CheckRollingSugarShield(window, chain[680], params);
+    params.nPowAveragingWindow = 3;
+    CheckRollingSugarShield(window, chain[680], params);
+    params.nPowTargetSpacing = 11;
+    CheckRollingSugarShield(window, chain[681], params);
+    params.nPowMaxAdjustUp = 7;
+    params.nPowMaxAdjustDown = 50;
+    CheckRollingSugarShield(window, chain[682], params);
+    params.powLimit = ArithToUint256(UintToArith256(params.powLimit) / arith_uint256{2});
+    CheckRollingSugarShield(window, chain[683], params);
+    params.hashGenesisBlock = uint256{1};
+    CheckRollingSugarShield(window, chain[684], params);
+    const auto replacement{params};
+    CheckRollingSugarShield(window, chain[685], replacement);
+}
+
+BOOST_AUTO_TEST_CASE(sugarshield_rolling_fallback_and_explicit_lifetime_reset)
+{
+    auto params{CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus()};
+    auto chain{RollingSugarShieldChain(1000, params)};
+    SugarShieldTargetWindow window;
+    CheckRollingSugarShield(window, chain[700], params);
+    params.nPowAveragingWindow = SugarShieldTargetWindow::MAX_WINDOW + 1;
+    CheckRollingSugarShield(window, chain[701], params);
+    const auto baseline{BitcoinMainnetPowParams()};
+    CheckRollingSugarShield(window, chain[702], baseline);
+    window.Reset();
+    std::vector<CBlockIndex>().swap(chain);
+    params.nPowAveragingWindow = 510;
+    chain = RollingSugarShieldChain(800, params);
+    for (size_t i{600}; i < chain.size(); ++i) CheckRollingSugarShield(window, chain[i], params);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
