@@ -747,9 +747,9 @@
     }
   ],
   "integration_binding": {
-    "review": "Coordinator reviewed the integration and unchanged audited base-wallet postconditions. Added target-only controls and restart are separately runtime-verified. Any subsequent source change withholds these annotations until re-reviewed.",
+    "review": "Coordinator reviewed the integration and unchanged audited base-wallet postconditions. Added target-only controls and restart are separately runtime-verified. Any subsequent source change withholds these annotations until re-reviewed. Follow-up changes only add missing-file diagnostics; audited RPC postconditions remain unchanged.",
     "sources": {
-      "artifact_qa.py": "9de8e1a966d149db57f9fc20790cd31b3b64e39006ee1f0832863b776e6e1b05",
+      "artifact_qa.py": "21094986c83e6b219cc3542371f353a16535111d8c0ab2c83b21bfcb2f978c37",
       "cli_extensions.py": "b99d79d9787f83b7fa0e660f253b960eac0fb39f03d4949b5569084a0b1dd320",
       "program_tools.py": "cc8497c246b6475a45bfbafdfc23492f22866bb0497c6b5d817207a8ae310f38",
       "network_control.py": "40d6edf84eb95e5242773bcebd93a56e84095c1e93eb4807aa5dc0da7302320c",
