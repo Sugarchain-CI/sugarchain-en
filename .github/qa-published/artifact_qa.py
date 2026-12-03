@@ -172,6 +172,9 @@ class Report:
             result.update(code=error.code, reason=sanitize(error.message, self.secrets_to_hide))
         elif isinstance(error, AssertionError):
             result["reason"] = sanitize(str(error), self.secrets_to_hide)
+        elif isinstance(error, FileNotFoundError):
+            result["reason"] = "Missing executable or file"
+            result["missing_basename"] = Path(str(error.filename)).name
         return result
 
     def behavior(self, method, outcome):

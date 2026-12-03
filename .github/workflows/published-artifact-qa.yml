@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Target (all or exact matrix target)
+        description: Target (all, macos group, or exact matrix target)
         type: choice
-        options: [all, linux-arm64, linux-armhf, linux-ppc64, linux-riscv64, macos-arm64, macos-x86_64]
+        options: [all, macos, linux-arm64, linux-armhf, linux-ppc64, linux-riscv64, macos-arm64, macos-x86_64]
         default: all
       suite:
         description: Funded consensus/wallet subset or smoke only; neither is full-plan coverage
@@ -73,12 +73,12 @@ jobs:
           root = pathlib.Path('.github/qa-published')
           config = json.loads((root / 'matrix.json').read_text())
           wanted = os.environ['QA_TARGET']
-          assert wanted == 'all' or wanted in config['targets']
+          assert wanted in ('all', 'macos') or wanted in config['targets']
           pin = os.environ['FIXTURE_PIN']
           assert re.fullmatch('[a-f0-9]{64}', pin), 'Expected reviewed lowercase SHA256 pin'
           fixture = pathlib.Path('qa-fixtures/testnet7/fixture-manifest.json')
           assert hashlib.sha256(fixture.read_bytes()).hexdigest() == pin, 'Fixture pin mismatch'
-          selected = [{'target': name, 'runner': value['runner']} for name, value in config['targets'].items() if not value.get('local_only') and wanted in ('all', name)]
+          selected = [{'target': name, 'runner': value['runner']} for name, value in config['targets'].items() if not value.get('local_only') and (wanted in ('all', name) or (wanted == 'macos' and name.startswith('macos-')))]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('matrix=' + json.dumps({'include': selected}) + '\n')
           print('Public repository; standard runners only; no cache/upload-artifact actions; logs only.')
@@ -110,7 +110,15 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$RUNNER_OS" == macOS ]]; then
-            command -v gpg >/dev/null || brew install --force-bottle gnupg
+            if ! command -v gpg >/dev/null || ! command -v gpgv >/dev/null; then
+              brew install --force-bottle gnupg
+              qa_gnupg_bin="$(brew --prefix gnupg)/bin"
+              export PATH="$qa_gnupg_bin:$PATH"
+              printf '%s\n' "$qa_gnupg_bin" >> "$GITHUB_PATH"
+            fi
+            command -v gpg
+            command -v gpgv
+            gpgv --version
           else
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends gnupg
