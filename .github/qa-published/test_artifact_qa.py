@@ -85,21 +85,22 @@ class ArtifactQaTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "checksum"):
             qa.legacy_fixture(self.root, qa.sha(path))
 
-    def manifest_verification(self, *, tamper=False, wrong_signer=False):
+    def manifest_verification(self, *, tamper=False, wrong_signer=False, no_status=False, failed=False):
         config = {"repository": "example/repo", "release": "tag", "signer_fingerprint": "A" * 40}
         plain = hashlib.sha256(b"asset").hexdigest() + "  asset.tar.gz\n"
 
         def download(_url, path, _limit):
             path.write_text("tampered\n" if tamper and path.name == "SHA256SUMS" else plain)
 
-        def command(args, **_kw):
-            if args[0] == "gpgv":
-                (self.root / "release/verified.txt").write_text(plain)
-                signer = "B" * 40 if wrong_signer else config["signer_fingerprint"]
-                return "[GNUPG:] VALIDSIG " + signer + " 2026 0 0 4 0 22 8 01 " + signer
-            return ""
+        def verifier(args, **_kw):
+            self.assertEqual(args[0], "gpgv")
+            self.assertEqual(args[args.index("--output") + 1], "-")
+            self.assertEqual(args[args.index("--status-fd") + 1], "2")
+            signer = "B" * 40 if wrong_signer else config["signer_fingerprint"]
+            status = "" if no_status else "[GNUPG:] VALIDSIG " + signer + " 2026 0 0 4 0 22 8 01 " + signer
+            return qa.subprocess.CompletedProcess(args, 1 if failed else 0, plain.encode(), status.encode())
 
-        with patch.object(qa, "download", side_effect=download), patch.object(qa, "command", side_effect=command), patch.object(qa.subprocess, "check_output", return_value=b"public key"):
+        with patch.object(qa, "download", side_effect=download), patch.object(qa, "command", return_value=""), patch.object(qa.subprocess, "check_output", return_value=b"public key"), patch.object(qa.subprocess, "run", side_effect=verifier):
             return qa.verify_release(self.root / "release", config, self.root / "public.asc")
 
     def test_clear_signed_text_binds_plain_manifest(self):
@@ -113,6 +114,21 @@ class ArtifactQaTests(unittest.TestCase):
     def test_wrong_signer_rejected(self):
         with self.assertRaisesRegex(AssertionError, "signer"):
             self.manifest_verification(wrong_signer=True)
+
+    def test_success_without_validsig_is_rejected(self):
+        with self.assertRaisesRegex(AssertionError, "signer"):
+            self.manifest_verification(no_status=True)
+
+    def test_nonzero_verifier_is_rejected_even_with_validsig(self):
+        with self.assertRaises(qa.CommandFailure):
+            self.manifest_verification(failed=True)
+
+    def test_stale_verified_file_is_not_trusted(self):
+        directory = self.root / "release"
+        directory.mkdir()
+        (directory / "verified.txt").write_text("stale unverified bytes\n")
+        self.manifest_verification()
+        self.assertNotIn("stale", (directory / "verified.txt").read_text())
 
     def test_rpc_success_and_error_are_separate_partial_coverage(self):
         report = qa.Report(self.root, "synthetic")

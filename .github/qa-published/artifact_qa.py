@@ -92,15 +92,21 @@ def verify_release(directory, config, key):
                                         "--export", config["signer_fingerprint"]])
     require(bool(exported), "Pinned public key was not imported")
     (home / "trusted.gpg").write_bytes(exported)
-    status = command(["gpgv", "--homedir", home, "--keyring", home / "trusted.gpg",
-                      "--status-fd", "1", "--output", directory / "verified.txt",
-                      directory / "SHA256SUMS.asc"])
+    # Keep authenticated plaintext on stdout: gpgv2.5.21 can leave --output
+    # files under a .part name despite returning success. Never reuse that file.
+    verifier = subprocess.run(["gpgv", "--homedir", str(home), "--keyring", str(home / "trusted.gpg"),
+                               "--status-fd", "2", "--output", "-", str(directory / "SHA256SUMS.asc")],
+                              capture_output=True, timeout=90)
+    if verifier.returncode:
+        raise CommandFailure("gpgv", verifier.returncode, verifier.stderr.decode(errors="replace"))
+    status = verifier.stderr.decode(errors="replace")
     valid = [line.split() for line in status.splitlines() if line.startswith("[GNUPG:] VALIDSIG ")]
     require(any(config["signer_fingerprint"] in line for line in valid),
             "Signature did not use the pinned signer or an authorized signing subkey")
-    signed = (directory / "verified.txt").read_text().splitlines()
+    signed = verifier.stdout.decode().splitlines()
     require(signed == (directory / "SHA256SUMS").read_text().splitlines(),
             "Plain manifest differs from authenticated clear-signed text")
+    (directory / "verified.txt").write_bytes(verifier.stdout)
     sums = {}
     for line in signed:
         m = re.fullmatch(r"([a-fA-F0-9]{64}) [ *](.+)", line)
