@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "target_genesis": "14f06e88eec9b21214a1eb54eee3cc03ceaf78ead1b16e40d8a383a5ff3e5e24",
+  "wallet_sha256": "2b43297e7813ce4bc84acacbda6799b329e997c1306813bd9fe1057e5cf5487f",
+  "funding_address": "TZvAgBh99MnYv3LHVGZnHQ84VHeGDHn1xG",
+  "message_address": "TZvAgBh99MnYv3LHVGZnHQ84VHeGDHn1xG",
+  "key_notice": "Intentionally public disposable synthetic wallet. Every contained key is compromised by publication and must never secure real assets. Generated solely for isolated QA.",
+  "generator_version": "/Yumekawa:0.16.5.2/",
+  "generator_chain": "historical-testnet",
+  "generator_height": 0,
+  "generator_archive_sha256": "2cfebb1af0436de90f8c142de6de710decc3713802800d1f7d7c9ab258e5900c",
+  "scope": "Imported known-key BDB recovery with new Testnet7 funding; not historical Testnet7 transaction bookkeeping.",
+  "passphrase": "Public synthetic Testnet7 QA fixture only",
+  "encrypted": true
+}

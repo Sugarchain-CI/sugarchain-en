@@ -1,0 +1,76 @@
+{
+  "repository": "decryp2kanon/sugarchain-en",
+  "release": "v31.1.2-en.13",
+  "source": "7adfafad0a9676f0376cd7af5a392ffdbcd80283",
+  "signer_fingerprint": "CF8F465D97437DA3BB25534D92F37F683E41E891",
+  "reference_asset": "sugarchain-en-31.1.2-x86_64-linux-gnu.tar.gz",
+  "targets": {
+    "linux-x86_64": {
+      "local_only": true,
+      "runner": "ubuntu-24.04",
+      "machine": "x86_64",
+      "asset": "sugarchain-en-31.1.2-x86_64-linux-gnu.tar.gz",
+      "elf_class": 2,
+      "elf_data": 1,
+      "elf_machine": 62
+    },
+    "linux-arm64": {
+      "runner": "ubuntu-24.04-arm",
+      "machine": "aarch64",
+      "asset": "sugarchain-en-31.1.2-aarch64-linux-gnu.tar.gz",
+      "elf_class": 2,
+      "elf_data": 1,
+      "elf_machine": 183
+    },
+    "linux-armhf": {
+      "runner": "ubuntu-24.04",
+      "machine": "arm",
+      "asset": "sugarchain-en-31.1.2-arm-linux-gnueabihf.tar.gz",
+      "emulator": "qemu-arm",
+      "sysroot": "/usr/arm-linux-gnueabihf",
+      "elf_class": 1,
+      "elf_data": 1,
+      "elf_machine": 40,
+      "elf_flags_mask": 1024,
+      "elf_flags_value": 1024
+    },
+    "linux-ppc64": {
+      "runner": "ubuntu-24.04",
+      "machine": "ppc64-big-endian",
+      "asset": "sugarchain-en-31.1.2-powerpc64-linux-gnu.tar.gz",
+      "emulator": "qemu-ppc64",
+      "sysroot": "/usr/powerpc64-linux-gnu",
+      "elf_class": 2,
+      "elf_data": 2,
+      "elf_machine": 21,
+      "elf_flags_mask": 3,
+      "elf_flags_value": 1
+    },
+    "linux-riscv64": {
+      "runner": "ubuntu-24.04",
+      "machine": "riscv64",
+      "asset": "sugarchain-en-31.1.2-riscv64-linux-gnu.tar.gz",
+      "emulator": "qemu-riscv64",
+      "sysroot": "/usr/riscv64-linux-gnu",
+      "elf_class": 2,
+      "elf_data": 1,
+      "elf_machine": 243,
+      "elf_flags_mask": 6,
+      "elf_flags_value": 4
+    },
+    "macos-arm64": {
+      "runner": "macos-15",
+      "machine": "arm64",
+      "asset": "sugarchain-en-31.1.2-macos-arm64-cli.tar.gz",
+      "gui_asset": "sugarchain-en-31.1.2-macos-arm64.zip",
+      "macho_cpu": 16777228
+    },
+    "macos-x86_64": {
+      "runner": "macos-15-intel",
+      "machine": "x86_64",
+      "asset": "sugarchain-en-31.1.2-macos-x86_64-cli.tar.gz",
+      "gui_asset": "sugarchain-en-31.1.2-macos-x86_64.zip",
+      "macho_cpu": 16777223
+    }
+  }
+}
