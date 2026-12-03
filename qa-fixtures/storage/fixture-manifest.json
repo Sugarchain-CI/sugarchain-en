@@ -1,0 +1,32 @@
+{
+  "genesis": "14f06e88eec9b21214a1eb54eee3cc03ceaf78ead1b16e40d8a383a5ff3e5e24",
+  "height": 1001,
+  "tip": "b6c34df224aea2130b3344b437ea70453f4efd636154412b8cf3abb75478fd9e",
+  "prefix_height": 1000,
+  "prefix_tip": "2c7adfe7f4d9e99aed9ab6abcf829ed3f5b88790cfb6f78a68be5a4ae7685df3",
+  "network": "ISOLATED-TESTNET7-STORAGE",
+  "source": "7adfafad0a9676f0376cd7af5a392ffdbcd80283",
+  "consensus_overrides": [],
+  "prefix_files": {
+    "blk00001.dat": {
+      "sha256": "d80751545ba5624bf166ac4f2b82c8ba6e4d380fe8421437d355ee7372d1a476",
+      "bytes": 65532
+    },
+    "blk00000.dat": {
+      "sha256": "61bbac26efe27cd84104d7859c26303a30e152132f52a8fa1d869c4f60785cc9",
+      "bytes": 65388
+    },
+    "blk00002.dat": {
+      "sha256": "869be8956d2c327e9464a2c922e0e4f57d992782c5d6c0ae1950fbb4275fdd98",
+      "bytes": 65532
+    },
+    "blk00003.dat": {
+      "sha256": "c4f0e08b31df729096ccf088500d41ea00f67f0d63fbc7cac93032c24cce84bc",
+      "bytes": 61662
+    }
+  },
+  "generation_seconds": 2827.6144293590914,
+  "fixture_notice": "Public synthetic F scalar1 payout; no user wallets or private runtime state included.",
+  "bootstrap_sha256": "f439f40cf527cf9dec2a10e0745ae8c6f83210323c65abb6d59d4be3c59e1d0e",
+  "last_header": "00000020f35d68e74a5abe688af7b6cf9087b8f5d39e82cfabb69aed9ae9d9f4e7df7a2cbd8a8530936b9e71794d161bc36e9aca541d10dd5b3e62838a38b42820eff24e6cda116bfe2d351f98000000"
+}

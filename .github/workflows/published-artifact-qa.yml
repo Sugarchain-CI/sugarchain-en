@@ -1,0 +1,151 @@
+name: Published artifact CLI QA (manual only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Target (all or exact matrix target)
+        type: choice
+        options: [all, linux-arm64, linux-armhf, linux-ppc64, linux-riscv64, macos-arm64, macos-x86_64]
+        default: all
+      suite:
+        description: Funded consensus/wallet subset or smoke only; neither is full-plan coverage
+        type: choice
+        options: [funded, smoke]
+        default: funded
+      fixture_manifest_sha256:
+        description: Independently reviewed SHA256 of qa-fixtures/testnet7/fixture-manifest.json
+        type: string
+        required: true
+      legacy_fixture_manifest_sha256:
+        description: Optional reviewed SHA256 of qa-fixtures/legacy/legacy-manifest.json; missing fixture is BLOCKED
+        type: string
+        default: ''
+      legacy_encrypted_manifest_sha256:
+        description: Optional reviewed SHA256 of qa-fixtures/legacy-encrypted/legacy-manifest.json
+        type: string
+        default: ''
+      storage_manifest_sha256:
+        description: Reviewed SHA256 of qa-fixtures/storage/fixture-manifest.json for the separate storage fork
+        type: string
+        required: true
+      legacy_rich_manifest_sha256:
+        description: Reviewed SHA256 of qa-fixtures/legacy-rich/legacy-manifest.json
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: published-artifact-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  select:
+    if: github.repository == 'Sugarchain-CI/sugarchain-en' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/qa-published
+            qa-fixtures/testnet7
+            qa-fixtures/legacy
+            qa-fixtures/legacy-encrypted
+            qa-fixtures/storage
+            qa-fixtures/legacy-rich
+      - id: matrix
+        env:
+          QA_TARGET: ${{ inputs.target }}
+          FIXTURE_PIN: ${{ inputs.fixture_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re
+          root = pathlib.Path('.github/qa-published')
+          config = json.loads((root / 'matrix.json').read_text())
+          wanted = os.environ['QA_TARGET']
+          assert wanted == 'all' or wanted in config['targets']
+          pin = os.environ['FIXTURE_PIN']
+          assert re.fullmatch('[a-f0-9]{64}', pin), 'Expected reviewed lowercase SHA256 pin'
+          fixture = pathlib.Path('qa-fixtures/testnet7/fixture-manifest.json')
+          assert hashlib.sha256(fixture.read_bytes()).hexdigest() == pin, 'Fixture pin mismatch'
+          selected = [{'target': name, 'runner': value['runner']} for name, value in config['targets'].items() if not value.get('local_only') and wanted in ('all', name)]
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('matrix=' + json.dumps({'include': selected}) + '\n')
+          print('Public repository; standard runners only; no cache/upload-artifact actions; logs only.')
+          PY
+  qa:
+    needs: select
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/qa-published
+            qa-fixtures/testnet7
+            qa-fixtures/legacy
+            qa-fixtures/legacy-encrypted
+            qa-fixtures/storage
+            qa-fixtures/legacy-rich
+      - name: Install binary runtime dependencies (no source builds)
+        env:
+          QA_TARGET: ${{ matrix.target }}
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            command -v gpg >/dev/null || brew install --force-bottle gnupg
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends gnupg
+            case "$QA_TARGET" in
+              linux-armhf) cross=armhf; emulator=arm ;;
+              linux-ppc64) cross=ppc64; emulator=ppc64 ;;
+              linux-riscv64) cross=riscv64; emulator=riscv64 ;;
+              *) cross=; emulator= ;;
+            esac
+            if [[ -n "$cross" ]]; then
+              sudo apt-get install -y --no-install-recommends qemu-user qemu-user-static binfmt-support \
+                "libc6-${cross}-cross" "libstdc++6-${cross}-cross" "libgcc-s1-${cross}-cross" "libatomic1-${cross}-cross"
+              sudo update-binfmts --enable "qemu-${emulator}"
+              test -f "/proc/sys/fs/binfmt_misc/qemu-${emulator}"
+            fi
+          fi
+      - name: Published package cases (sanitized results in log; private state never uploaded)
+        env:
+          QA_TARGET: ${{ matrix.target }}
+          QA_SUITE: ${{ inputs.suite }}
+          FIXTURE_PIN: ${{ inputs.fixture_manifest_sha256 }}
+          LEGACY_PIN: ${{ inputs.legacy_fixture_manifest_sha256 }}
+          LEGACY_ENCRYPTED_PIN: ${{ inputs.legacy_encrypted_manifest_sha256 }}
+          STORAGE_PIN: ${{ inputs.storage_manifest_sha256 }}
+          LEGACY_RICH_PIN: ${{ inputs.legacy_rich_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 .github/qa-published/artifact_qa.py \
+            --target "$QA_TARGET" --suite "$QA_SUITE" \
+            --public-key .github/qa-published/release-public.asc \
+            --fixture qa-fixtures/testnet7 --fixture-manifest-sha256 "$FIXTURE_PIN" \
+            --legacy-fixture qa-fixtures/legacy --legacy-manifest-sha256 "$LEGACY_PIN" \
+            --legacy-encrypted-fixture qa-fixtures/legacy-encrypted --legacy-encrypted-manifest-sha256 "$LEGACY_ENCRYPTED_PIN" \
+            --storage-fixture qa-fixtures/storage --storage-manifest-sha256 "$STORAGE_PIN" \
+            --legacy-rich-fixture qa-fixtures/legacy-rich --legacy-rich-manifest-sha256 "$LEGACY_RICH_PIN" \
+            --rich-allow-crosschain-optin \
+            --output "$RUNNER_TEMP/published-qa-$QA_TARGET" \
+            --node-timeout 1800 --mining-block-limit 32
