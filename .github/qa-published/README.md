@@ -1,4 +1,4 @@
-# Published artifact CLI QA — R2
+# Published artifact CLI QA — R3
 
 This is an initial executable subset of the approved Testnet7 plan, not a claim of full-plan or full-RPC coverage. It does not build source, execute GUI tests, access public peers or handle user wallets. The coordinator owns publication and dispatch.
 
@@ -32,7 +32,7 @@ The funded suite runs initial A10/B5 funding and legacy, wrapped-SegWit and nati
 
 R2 adds fresh encrypted-wallet lock/unlock, wrong-passphrase and passphrase-change checks; valid-checksum `sugar`/`rugar` rejection with an accepted `tugar` control; watch-only and two independent 2-of-2 P2WSH partial signers; locked-coin automatic-selection exclusion; native-SegWit raw signing and missing-input rejection; and `bumpfee`/`psbtbumpfee` replacement, low-fee and confirmed-transaction rejection. Auxiliary wallet fees do not change A/B balances. RPC registration/help is not a behavior pass: explicit positive/negative behavior annotations are separate from raw invocation/error records, and unannotated sides stay NOT RUN.
 
-Still NOT RUN: clean restart persistence in this harness, every raw input-script-type combination, exhaustive coin-control/replacement policies and full per-RPC success/error behaviors. GUI/hardware signer/public-network cases are outside this workflow. These remain NOT RUN or fixture-BLOCKED; a green job means only its named cases succeeded. No runtime row is passed merely by these source changes or synthetic unit tests.
+Remaining scope: clean restart persistence in this harness, every raw input-script-type combination, exhaustive coin-control/replacement policies and full per-RPC success/error behaviors. GUI/hardware signer/public-network cases are outside this workflow. These remain NOT RUN or fixture-BLOCKED; a green job means only its named cases succeeded. No runtime row is passed merely by these source changes or synthetic unit tests.
 
 Optional funded BDB recovery consumes `qa-fixtures/legacy/{legacy-wallet.dat,legacy-manifest.json}` plus the equivalent `qa-fixtures/legacy-encrypted/` and separate manual manifest pins. The manifest supplies `target_genesis`, `wallet_sha256`, `funding_address`, `message_address`, an explicitly public synthetic `key_notice`, `encrypted` and optional public test-only `passphrase`. Only corrected historical Testnet key2 fixtures are applicable: old regtest address-book variants and key1 variants overlapping F are not valid substitutes. The source BDB is copied to an owned unloaded wallet directory, its key/script receives one newly confirmed Testnet7 coin, and migration/rescan must recover exactly that amount. The case verifies legacy backup/source identity, signature, a confirmed 0.25-SUGAR spend, then new-format backup restoration and a confirmed drain via `sendall`. Each variant is drained/unloaded before the next shares its intentionally public key. No fixture means BLOCKED. This never establishes genuine preexisting Testnet7 BDB transaction-history preservation; that row remains BLOCKED even when key/script recovery passes.
 
@@ -42,9 +42,19 @@ Execution mode defaults to `NATIVE-LOCAL-CLI` outside Actions, `NATIVE-CI-CLI` i
 
 The coordinator can pilot `--target linux-x86_64` locally; that target is excluded from the CI matrix. `--asset-directory` can read the already frozen En.13 archive, `SHA256SUMS` and `SHA256SUMS.asc` from one directory while retaining complete signature/hash checks. Use `--fixture`, `--fixture-manifest-sha256`, `--public-key` and a fresh private `--output` path. Only the coordinator launches this local node pilot.
 
+## R3 functional profiles and known limitations
+
+R3 adds functional tests of the packaged wallet, transaction and utility programs; all three QA indexes with readiness barriers; separate explicit opt-in encrypted legacy-key recovery; and supplemental RPC behavior cases. The default foreign-chain wallet rejection remains unchanged and is tested separately. Supplemental RPC cases run last, so the named-parameter rejection sweep cannot disguise missing preceding positive behaviors. Ordinary and opt-in confirmation mining shares the 32-block limit.
+
+The separately pinned storage fixture contains genuine unchanged Testnet7 blocks through1001 and raw prefix files through1000. A separate target/reference pair exercises actual reindexing, three active block-event waiters, unbroadcast transaction abandonment, genuinely active rescan cancellation, whole-file pruning, import/remove pruned funds and retrieval of a missing old block. This pair never connects to payment-suite nodes and mines no extra block. Raw file hashes, framing, header linkage, genesis, heights and terminal hashes are checked before launch. Exclude the entire `storage-profile.private` directory from archives.
+
+The Linux phase1 pilot completed113 groups:102 PASS, one real product FAIL, three BLOCKED, one N/A and six NOT RUN. Its only FAIL is `PT08`: published `sugarchain-util grind` returns double-SHA proofs rejected by the unchanged Testnet7 Yespower node. Preserve this positive-case product FAIL; do not turn it into a passing negative assertion. The separate native storage pilot passed all11 groups. Local results do not pass hosted platforms by inference.
+
+An active private-broadcast abort profile is not enabled: source initialization requires reachable Tor/I2P and rejects this suite's isolated `-connect=0` configuration. Hardware signer operations require actual hardware. Positive `loadtxoutset` requires a recognized Testnet7 assumeutxo snapshot; the release provides none. Record these prerequisites explicitly. Genuine historical Testnet7 BDB transaction-history preservation remains BLOCKED; offline synthetic keys/scripts with new Testnet7 funding only prove the recovery scope stated in each case.
+
 ## Evidence and billing
 
-Sanitized JSON is emitted between `PUBLISHED_ARTIFACT_QA_JSON_BEGIN` / `_END` markers, limited to 96 KiB per job. It contains artifact hashes, environment/mode, case results, transfer txids/fees/balances and explicit coverage limits. The coordinator downloads the run's log ZIP. No `upload-artifact` or cache action is present, and no job summary upload is needed. Private node directories, wallets, cookies, generated descriptors, passphrases and raw console logs never enter uploads or stdout. Only the fixture's documented public scalar-1 material may be committed.
+Reassemble consecutive bounded lines inside each result frame without inserting newlines before JSON decoding. A readable local copy is saved as `public-results.json`. Sanitized JSON is emitted between `PUBLISHED_ARTIFACT_QA_JSON_BEGIN` / `_END` markers, limited to 96 KiB per job. It contains artifact hashes, environment/mode, case results, transfer txids/fees/balances and explicit coverage limits. The coordinator downloads the run's log ZIP. No `upload-artifact` or cache action is present, and no job summary upload is needed. Private node directories, wallets, cookies, generated descriptors, passphrases and raw console logs never enter uploads or stdout. Only the fixture's documented public scalar-1 material may be committed.
 
 Official references checked during preparation:
 
@@ -60,3 +70,9 @@ There is no paid/larger/Warp runner, artifact/cache growth, source build or auto
 Run `python3 -m unittest discover -s .github/qa-published -p test_artifact_qa.py -v` in a registered temporary environment. Unit tests use synthetic headers/manifests and mocked signature tooling; they launch no node and read no wallet. Genuine signed-manifest verification is recorded separately. Native/emulated runtime rows remain NOT RUN until the coordinator dispatches and examines their results.
 
 R2 implementation review: descriptor `listunspent.spendable` is not a private-key-availability test; verify the wallet flag and actual incomplete signing instead. `psbtbumpfee` does not call the wallet commit/MarkReplaced path; its manually broadcast confirmed conflict is checked separately from `bumpfee` replacement metadata. Qt shared font libraries absent from an emulated sysroot are environment-BLOCKED with header ABI status retained; no PPC64LE libraries or GUI-pass substitutes are allowed.
+
+## Final integration follow-up
+
+The composed Linux pilot completed131 groups:125 PASS, one confirmed product FAIL, four BLOCKED and one N/A, with28/32 confirmation blocks. The rich legacy profile proves compressed/uncompressed funded-key recovery and actual watch-only/solvables splits on its own graph, using two blocks. Separate focused checks pass target-owned signature errors, mempool accounting, full-range funded rescan, clean restart with unchanged chain/wallet ledger, and specific-method help. These focused additions do not retroactively alter the preceding composed-run counts.
+
+`verified_workflow_map.json` attaches only reviewed target-A postcondition references after all required cases and fields pass. It does not equate a successful RPC invocation with semantic coverage. Integrated source hashes bind the map; changed source withholds annotations pending review. The map itself is not duplicated in the bounded public result frame.

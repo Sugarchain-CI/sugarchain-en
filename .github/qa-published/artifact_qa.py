@@ -208,10 +208,12 @@ class Report:
     def finish(self, metadata):
         result = {"schema": 1, "target": self.target, **metadata, "cases": self.cases}
         dump(self.output / "summary.json", result)
+        dump(self.output / "public-results.json", result)
         encoded = json.dumps(result, separators=(",", ":"), default=str)
         require(len(encoded.encode()) <= 96 * 1024, "Sanitized report exceeded log budget")
         print("PUBLISHED_ARTIFACT_QA_JSON_BEGIN")
-        print(encoded)
+        for start in range(0, len(encoded), 4000):
+            print(encoded[start:start + 4000])
         print("PUBLISHED_ARTIFACT_QA_JSON_END")
 
 
@@ -236,7 +238,7 @@ def port():
 
 
 class Node:
-    def __init__(self, binary, directory, report, prefix=(), env=None, bootstrap=None, timeout=900):
+    def __init__(self, binary, directory, report, prefix=(), env=None, bootstrap=None, timeout=900, *, walletcrosschain=False):
         self.directory, self.report, self.timeout = directory, report, timeout
         self.prefix, self.env = list(prefix), env
         directory.mkdir()
@@ -249,8 +251,14 @@ class Node:
                 "-listenonion=0", "-connect=0", "-fast-startup=0", *QA_INDEX_FLAGS, "-printtoconsole=0",
                 f"-port={self.p2pport}", f"-rpcport={self.rpcport}", "-rpcbind=127.0.0.1",
                 "-rpcallowip=127.0.0.1", f"-walletdir={directory / 'wallets'}", "-par=1"]
+        if walletcrosschain:
+            args.append("-walletcrosschain=1")
+        self.binary = str(binary)
+        self.qa_walletcrosschain = bool(walletcrosschain)
+        self.qa_launch_args = [str(arg) for arg in args]
         if bootstrap:
             args.append(f"-loadblock={bootstrap}")
+        self.qa_launch_args = [str(arg) for arg in args]
         self.log = open(directory / "console.private.log", "wb")
         self.process = subprocess.Popen([*self.prefix, *map(str, args)], env=env,
                                         stdout=self.log, stderr=subprocess.STDOUT)
@@ -549,6 +557,131 @@ def funded_suite(a, b, fixture, output, report, native_miner, mine_limit, legacy
                             "No claim of all input-script types in the forward send"]}
 
 
+def apply_verified_workflow_map(report):
+    path = Path(__file__).with_name("verified_workflow_map.json")
+    audit = json.loads(path.read_text())
+    bindings = audit["integration_binding"]["sources"]
+    mismatches = [name for name, digest in bindings.items()
+                  if Path(name).name != name or sha(path.with_name(name)) != digest]
+    if mismatches:
+        report.cases.append({"id": "workflow-annotation-source-binding", "status": "FAIL",
+                             "reason": "Reviewed QA source changed; annotations withheld: " + ", ".join(mismatches)})
+        return {"rules_applied": 0, "map_sha256": sha(path), "source_binding": "FAIL"}
+    by_id = {}
+    for case in report.cases:
+        by_id.setdefault(case["id"], []).append(case)
+    applied = 0
+    for rule in audit["verified_rules"] + audit["new_final_rules_require_own_PASS"]:
+        prerequisites = rule["requires_pass"]
+        if not all(by_id.get(name) and all(c["status"] == "PASS" for c in by_id[name]) for name in prerequisites):
+            continue
+        case_id, method, outcome = rule["case_id"], rule["method"], rule["outcome"]
+        cases = by_id.get(case_id, [])
+        if any(c.get("rpc_owner", "target-A") != "target-A" for c in cases):
+            continue
+        if not all(any(all(field in c and c[field] is not None for field in fields) for c in by_id.get(name, []))
+                   for name, fields in rule.get("required_evidence_fields", {}).items()):
+            continue
+        if not any(all(c.get(key) == value for key, value in rule.get("required_fields", {}).items()) for c in cases):
+            continue
+        calls = report.rpc_results.get(method, {})
+        if case_id not in calls.get("success_cases" if outcome == "positive" else "error_cases", []):
+            continue
+        behaviors = report.behavior_results.setdefault(method, {"positive": [], "negative": []})
+        destination = behaviors.setdefault(outcome, [])
+        if case_id not in destination:
+            destination.append(case_id)
+            applied += 1
+    return {"rules_applied": applied, "map_sha256": sha(path), "source_binding": "PASS",
+            "scope": "Reviewed target-A postconditions only; all prerequisite cases and evidence fields must pass"}
+
+
+def target_control_postconditions(a, report, rescan_wallet=None):
+    """Target-owned semantic assertions; reference-node calls cannot satisfy them."""
+    with report.case("target-message-signature-positive-negative") as row:
+        wallet = "target-signature-controls"
+        a.rpc("createwallet", {"wallet_name": wallet, "load_on_startup": False})
+        address = a.rpc("getnewaddress", ["message", "legacy"], wallet)
+        other = a.rpc("getnewaddress", ["other", "legacy"], wallet)
+        message = "Intentionally synthetic Testnet7 signature controls"
+        signature = a.rpc("signmessage", [address, message], wallet)
+        require(a.rpc("verifymessage", [address, signature, message]) is True, "Target signature verification failed")
+        require(a.rpc("verifymessage", [address, signature, message + " altered"]) is False, "Target accepted an altered message")
+        require(a.rpc("verifymessage", [other, signature, message]) is False, "Target accepted an unrelated address")
+        require(reject(lambda: a.rpc("verifymessage", [address, "!not-base64!", message])) == -3,
+                "Malformed signature rejection changed")
+        row.update(rpc_owner="target-A", signature_sha256=hashlib.sha256(signature.encode()).hexdigest())
+        report.behavior("signmessage", "positive")
+        report.behavior("verifymessage", "positive")
+        report.behavior("verifymessage", "negative")
+    with report.case("target-mempool-fields-and-membership") as row:
+        info = a.rpc("getmempoolinfo")
+        members = a.rpc("getrawmempool")
+        require(info["loaded"] is True and info["size"] == len(members), "Mempool size/member invariant failed")
+        require(info["bytes"] >= 0 and info["usage"] >= 0 and info["maxmempool"] > 0,
+                "Mempool accounting fields are invalid")
+        row.update(rpc_owner="target-A", size=info["size"], membership_matches=True)
+        report.behavior("getmempoolinfo", "positive")
+        report.behavior("getrawmempool", "positive")
+    if rescan_wallet is not None:
+        with report.case("target-funded-rescan-completed-range") as row:
+            before = a.rpc("getbalances", wallet=rescan_wallet)["mine"]
+            require(before["trusted"] > 0, "Completed-range rescan requires a funded controlled wallet")
+            height = a.rpc("getblockcount")
+            result = a.rpc("rescanblockchain", [0, height], rescan_wallet)
+            require(result["start_height"] == 0 and result["stop_height"] == height,
+                    "Rescan did not complete the full requested range")
+            require(a.rpc("getwalletinfo", wallet=rescan_wallet)["scanning"] is False,
+                    "Rescan remained active after its completed response")
+            require(a.rpc("getbalances", wallet=rescan_wallet)["mine"] == before,
+                    "Full-range rescan changed the controlled wallet ledger")
+            row.update(rpc_owner="target-A", start_height=0, stop_height=height,
+                       funded_ledger_unchanged=True)
+            report.behavior("rescanblockchain", "positive")
+            report.behavior("getwalletinfo", "positive")
+            report.behavior("getbalances", "positive")
+
+
+def target_help_postcondition(a, report):
+    with report.case("target-help-inventory-and-specific-method") as row:
+        listing = a.rpc("help")
+        methods = {line.split()[0] for line in listing.splitlines() if line and not line.startswith("=")}
+        require({"getblockhash", "createwallet", "stop"} <= methods, "Help inventory omits required shipping functions")
+        specific = a.rpc("help", ["getblockhash"])
+        require(specific.splitlines()[0].startswith("getblockhash height") and
+                "Arguments:" in specific and "height" in specific, "Method help does not describe its requested RPC")
+        row.update(rpc_owner="target-A", inventoried_methods=len(methods), specific_method="getblockhash")
+        report.behavior("help", "positive")
+
+
+def restart_target_profile(a, b, report):
+    with report.case("target-clean-restart-wallet-chain-and-ledger") as row:
+        require(a.directory.resolve().is_relative_to(report.output.resolve()), "Restart target is not owned")
+        require(a.directory.resolve() != b.directory.resolve(), "Restart cannot target the reference directory")
+        tip = a.rpc("getbestblockhash")
+        before = a.rpc("getbalances", wallet="A")["mine"]
+        require(before["trusted"] > 0, "Restart requires a funded controlled wallet")
+        a.rpc("stop")
+        a.process.wait(timeout=45)
+        require(a.process.returncode == 0, "Pre-restart target did not stop cleanly")
+        a.log.close()
+        a.log = open(a.directory / "console.private.log", "ab")
+        a.process = subprocess.Popen([*a.prefix, *a.qa_launch_args], env=a.env,
+                                     stdout=a.log, stderr=subprocess.STDOUT)
+        a.wait(lambda: a.rpc("getblockchaininfo"))
+        a.wait(lambda: a.rpc("getbestblockhash") == tip)
+        require(a.rpc("getblockhash", [0]) == GENESIS, "Restart changed chain identity")
+        require("A" in a.rpc("listwallets"), "Wallet startup setting was not persisted")
+        require(a.rpc("getbalances", wallet="A")["mine"] == before, "Restart changed wallet ledger")
+        b.rpc("addnode", [f"127.0.0.1:{a.p2pport}", "onetry"])
+        a.wait(lambda: a.rpc("getconnectioncount") > 0)
+        row.update(rpc_owner="target-A", original_tip=tip, funded_ledger_unchanged=True,
+                   startup_wallet="A", graceful_stop_exit=0, loopback_reconnected=True)
+        report.behavior("stop", "positive")
+        report.behavior("listwallets", "positive")
+        report.behavior("getconnectioncount", "positive")
+
+
 def static_mac(root, target, report):
     apps = list(root.rglob("*.app"))
     require(len(apps) == 1, "Expected one Mac GUI application bundle")
@@ -575,6 +708,11 @@ def main():
     parser.add_argument("--legacy-manifest-sha256")
     parser.add_argument("--legacy-encrypted-fixture", type=Path)
     parser.add_argument("--legacy-encrypted-manifest-sha256")
+    parser.add_argument("--storage-fixture", type=Path)
+    parser.add_argument("--storage-manifest-sha256")
+    parser.add_argument("--legacy-rich-fixture", type=Path)
+    parser.add_argument("--legacy-rich-manifest-sha256")
+    parser.add_argument("--rich-allow-crosschain-optin", action="store_true")
     parser.add_argument("--suite", choices=("smoke", "funded"), default="funded")
     parser.add_argument("--execution-mode", choices=("auto", "NATIVE-LOCAL-CLI", "NATIVE-CI-CLI", "EMULATED-CLI"), default="auto")
     parser.add_argument("--node-timeout", type=int, default=1800)
@@ -601,7 +739,9 @@ def main():
     require((execution_mode == "EMULATED-CLI") == bool(target.get("emulator")),
             "Execution mode must preserve emulated/native identity")
     metadata = {"mode": execution_mode,
-                "host": {"system": platform.system(), "machine": platform.machine()},
+                "host": {"system": platform.system(), "machine": platform.machine(),
+                         "kernel_release": platform.release(), "platform": platform.platform(),
+                         "logical_cpus": os.cpu_count(), "python": sys.version.split()[0], "byteorder": sys.byteorder},
                 "release": config["release"], "source": config["source"], "suite": args.suite,
                 "gui": "NOT RUN", "private_state_uploaded": False, "qa_node_index_flags": list(QA_INDEX_FLAGS)}
     nodes = []
@@ -625,6 +765,10 @@ def main():
             env["QEMU_LD_PREFIX"] = target["sysroot"]
             prefix = [target["emulator"], "-L", target["sysroot"]]
             metadata["emulator"] = command([target["emulator"], "--version"]).splitlines()[0]
+            metadata["emulated_cpu"] = env.get("QEMU_CPU", "QEMU default model; no CPU override")
+            metadata["sysroot"] = target["sysroot"]
+            metadata["target_byteorder"] = "little" if target["elf_data"] == 1 else "big"
+            metadata["emulation_scope"] = "User-mode target ABI on the recorded host kernel; not a native target-kernel or performance result"
         binaries = {}
         for name in HELPERS:
             binary = find_binary(root, name)
@@ -713,6 +857,58 @@ def main():
                 metadata["network_control"] = run_network_control(a, b, report, fixture, args.output)
             else:
                 metadata["network_control"] = {"status": "NOT RUN", "reason": "Configured QA index readiness failed (preceding FAIL case)"}
+            spent_blocks = metadata["mined_confirmation_blocks"]
+            encrypted_fixture = next((item for item in legacy if item[0].get("encrypted")), None)
+            if encrypted_fixture is not None:
+                require(spent_blocks + 3 <= args.mining_block_limit, "Explicit recovery mining exceeds the shared cap")
+                from focused_legacy_recovery import run as run_optin_recovery
+
+                def recovery_node(label, optin):
+                    native = label == "miner-default"
+                    return Node(reference if native else binaries["sugarchaind"],
+                                args.output / ("optin-" + label + ".private"), report,
+                                () if native else prefix, os.environ.copy() if native else env,
+                                bootstrap, args.node_timeout, walletcrosschain=optin)
+
+                metadata["explicit_optin_recovery"] = run_optin_recovery(
+                    args.output, report, fixture, encrypted_fixture, recovery_node, sys.modules[__name__])
+                spent_blocks += metadata["explicit_optin_recovery"]["mined_blocks"]
+                report.cases[:] = [case for case in report.cases
+                                   if case["id"] != "walletcrosschain-optin-encrypted-key-recovery"]
+            from program_tools import run as run_program_tools
+            metadata["program_tools"] = run_program_tools(
+                binaries, prefix, env, args.output, report, a, b, fixture, sys.modules[__name__])
+            target_control_postconditions(a, report, rescan_wallet="A")
+            target_help_postcondition(a, report)
+            restart_target_profile(a, b, report)
+            if args.storage_fixture and args.storage_manifest_sha256:
+                from storage_profile import run as run_storage_profile
+                metadata["storage_profile"] = run_storage_profile(
+                    binaries["sugarchaind"], prefix, env, reference, args.output, report, fixture,
+                    args.storage_fixture.resolve(), args.storage_manifest_sha256, SimpleNamespace(Node=Node),
+                    profile_timeout=args.node_timeout, event_timeout=min(args.node_timeout, 120))
+            else:
+                report.cases.append({"id": "separate-storage-profile", "status": "BLOCKED",
+                                     "reason": "A separately pinned genuine 1001-block storage fixture was not supplied"})
+            if args.legacy_rich_fixture and args.legacy_rich_manifest_sha256:
+                require(spent_blocks + 2 <= args.mining_block_limit, "Rich recovery mining exceeds the shared cap")
+                from legacy_rich import run as run_legacy_rich
+                metadata["legacy_rich"] = run_legacy_rich(
+                    binaries["sugarchaind"], prefix, env, reference, args.output, report, fixture, bootstrap,
+                    args.legacy_rich_fixture.resolve(), args.legacy_rich_manifest_sha256, SimpleNamespace(Node=Node),
+                    allow_crosschain_optin=args.rich_allow_crosschain_optin, node_timeout=args.node_timeout,
+                    max_extra_blocks=min(2, args.mining_block_limit - spent_blocks))
+                spent_blocks += metadata["legacy_rich"]["extra_blocks_mined"]
+            else:
+                report.cases.append({"id": "rich-legacy-splits", "status": "BLOCKED",
+                                     "reason": "The separately pinned compressed/uncompressed/watch/solvable fixture was not supplied"})
+            from rpc_completion import run as run_rpc_completion
+            metadata["rpc_completion"] = run_rpc_completion(
+                a, b, report, fixture, args.output, mine_budget=min(5, args.mining_block_limit - spent_blocks))
+            spent_blocks += metadata["rpc_completion"]["mined_blocks"]
+            require(spent_blocks <= args.mining_block_limit, "Combined confirmation mining exceeds the shared cap")
+            metadata["total_confirmation_blocks"] = spent_blocks
+            metadata["confirmation_block_limit"] = args.mining_block_limit
         else:
             metadata["funded_status"] = "NOT RUN: smoke suite selected"
     except Exception as error:
@@ -720,8 +916,19 @@ def main():
         metadata["fatal_error"] = report.diagnostic(error)
     finally:
         for node in reversed(nodes):
-            node.stop()
+            try:
+                owner = "target-A" if node is nodes[0] else "reference-B"
+                with report.case("graceful-owned-node-stop-" + owner, fatal=False) as row:
+                    require(node.process.poll() is None, "Owned node exited before the shutdown checkpoint")
+                    node.rpc("stop")
+                    node.process.wait(timeout=45)
+                    require(node.process.returncode == 0, "Owned node shutdown returned nonzero")
+                    row.update(rpc_owner=owner, exit_code=0)
+                    report.behavior("stop", "positive")
+            finally:
+                node.stop()
         if "methods" in locals():
+            metadata["workflow_annotation_audit"] = apply_verified_workflow_map(report)
             methods = sorted(set(methods) | set(report.rpc_results))
             for method, calls in report.rpc_results.items():
                 behaviors = report.behavior_results.setdefault(method, {})
@@ -729,13 +936,12 @@ def main():
                     for case_id in calls.get(kind + "_behavior_cases", []):
                         if case_id not in behaviors.setdefault(kind, []):
                             behaviors[kind].append(case_id)
+            metadata["rpc_inventory_scope"] = {"inventory_source": "runtime help; presence/call alone is not functional PASS", "full_function_coverage": "NOT CLAIMED", "scope_applies_to_every_method": True}
             metadata["rpc_inventory"] = {method: {
                 "success_behavior": "PARTIAL" if report.behavior_results.get(method, {}).get("positive") else "NOT RUN",
                 "error_behavior": "PARTIAL" if report.behavior_results.get(method, {}).get("negative") else "NOT RUN",
                 "behavior_cases": report.behavior_results.get(method, {}),
                 "rpc_calls": report.rpc_results.get(method, {}),
-                "inventory_source": "runtime help; presence/call alone is not functional PASS",
-                "full_function_coverage": "NOT CLAIMED"
             } for method in methods}
         report.finish(metadata)
     return 1 if failure or any(c["status"] == "FAIL" for c in report.cases) else 0

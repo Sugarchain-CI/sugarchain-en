@@ -25,6 +25,14 @@ on:
         description: Optional reviewed SHA256 of qa-fixtures/legacy-encrypted/legacy-manifest.json
         type: string
         default: ''
+      storage_manifest_sha256:
+        description: Reviewed SHA256 of qa-fixtures/storage/fixture-manifest.json for the separate storage fork
+        type: string
+        required: true
+      legacy_rich_manifest_sha256:
+        description: Reviewed SHA256 of qa-fixtures/legacy-rich/legacy-manifest.json
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -52,6 +60,8 @@ jobs:
             qa-fixtures/testnet7
             qa-fixtures/legacy
             qa-fixtures/legacy-encrypted
+            qa-fixtures/storage
+            qa-fixtures/legacy-rich
       - id: matrix
         env:
           QA_TARGET: ${{ inputs.target }}
@@ -90,6 +100,8 @@ jobs:
             qa-fixtures/testnet7
             qa-fixtures/legacy
             qa-fixtures/legacy-encrypted
+            qa-fixtures/storage
+            qa-fixtures/legacy-rich
       - name: Install binary runtime dependencies (no source builds)
         env:
           QA_TARGET: ${{ matrix.target }}
@@ -122,6 +134,8 @@ jobs:
           FIXTURE_PIN: ${{ inputs.fixture_manifest_sha256 }}
           LEGACY_PIN: ${{ inputs.legacy_fixture_manifest_sha256 }}
           LEGACY_ENCRYPTED_PIN: ${{ inputs.legacy_encrypted_manifest_sha256 }}
+          STORAGE_PIN: ${{ inputs.storage_manifest_sha256 }}
+          LEGACY_RICH_PIN: ${{ inputs.legacy_rich_manifest_sha256 }}
         run: |
           set -euo pipefail
           python3 .github/qa-published/artifact_qa.py \
@@ -130,5 +144,8 @@ jobs:
             --fixture qa-fixtures/testnet7 --fixture-manifest-sha256 "$FIXTURE_PIN" \
             --legacy-fixture qa-fixtures/legacy --legacy-manifest-sha256 "$LEGACY_PIN" \
             --legacy-encrypted-fixture qa-fixtures/legacy-encrypted --legacy-encrypted-manifest-sha256 "$LEGACY_ENCRYPTED_PIN" \
+            --storage-fixture qa-fixtures/storage --storage-manifest-sha256 "$STORAGE_PIN" \
+            --legacy-rich-fixture qa-fixtures/legacy-rich --legacy-rich-manifest-sha256 "$LEGACY_RICH_PIN" \
+            --rich-allow-crosschain-optin \
             --output "$RUNNER_TEMP/published-qa-$QA_TARGET" \
             --node-timeout 1800 --mining-block-limit 32

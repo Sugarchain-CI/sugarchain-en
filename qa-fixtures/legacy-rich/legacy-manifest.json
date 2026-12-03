@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "profile": "rich-legacy-splits",
+  "target_genesis": "14f06e88eec9b21214a1eb54eee3cc03ceaf78ead1b16e40d8a383a5ff3e5e24",
+  "wallet_sha256": "561459a33177945bb17e15897353e7acfc3e0f5851aff5a8f1a28e7af48a314c",
+  "items": [
+    {
+      "role": "primary-key",
+      "scalar_notice": "Intentionally public scalar 51",
+      "compressed": true,
+      "descriptor": "pkh(02463b3d9f662621fb1b4be8fbbe2520125a216cdfc9dae3debcba4850c690d45b)#xl0g2h9l",
+      "address": "TuVbZzX8sA8aRo9LYxXyjWGrgxYQj5AuQu",
+      "funding_amount": "1.0",
+      "label": "PUBLIC QA COMPRESSED",
+      "source_observation": {
+        "isvalid": true,
+        "address": "TuVbZzX8sA8aRo9LYxXyjWGrgxYQj5AuQu",
+        "scriptPubKey": "76a914dd6cb9e9c300ddfe8e9e8b2c54ef6fbacbf2f90188ac",
+        "ismine": true,
+        "iswatchonly": false,
+        "isscript": false,
+        "iswitness": false,
+        "pubkey": "02463b3d9f662621fb1b4be8fbbe2520125a216cdfc9dae3debcba4850c690d45b",
+        "iscompressed": true,
+        "account": "PUBLIC QA COMPRESSED",
+        "timestamp": 1
+      }
+    },
+    {
+      "role": "primary-key",
+      "scalar_notice": "Intentionally public scalar 52",
+      "compressed": false,
+      "descriptor": "pkh(042b22efda32491a9e0294339ca3da761f7d36cfc8814c1b29ca731921025ff6957ed520327080a9fa4c16662fc134fadcc7048846d46ade0030b83fd19adc87cd)#pulxkyj4",
+      "address": "TxFtJyjbRaybUZWCmZViM14YmocWEP9uN8",
+      "funding_amount": "0.5",
+      "label": "PUBLIC QA UNCOMPRESSED",
+      "source_observation": {
+        "isvalid": true,
+        "address": "TxFtJyjbRaybUZWCmZViM14YmocWEP9uN8",
+        "scriptPubKey": "76a914fbbd41420ff4ecd099cdf89ed92fa9c736c969d188ac",
+        "ismine": true,
+        "iswatchonly": false,
+        "isscript": false,
+        "iswitness": false,
+        "pubkey": "042b22efda32491a9e0294339ca3da761f7d36cfc8814c1b29ca731921025ff6957ed520327080a9fa4c16662fc134fadcc7048846d46ade0030b83fd19adc87cd",
+        "iscompressed": false,
+        "account": "PUBLIC QA UNCOMPRESSED",
+        "timestamp": 1
+      }
+    },
+    {
+      "role": "watch-only",
+      "descriptor": "pkh(02f16f804244e46e2a09232d4aff3b59976b98fac14328a2d1a32496b49998f247)#a0ha45l5",
+      "address": "TwKsRvegoXyQasttVuCAk7Uada8dsD8t8N",
+      "funding_amount": "0.2",
+      "label": "PUBLIC QA WATCH ONLY",
+      "source_observation": {
+        "isvalid": true,
+        "address": "TwKsRvegoXyQasttVuCAk7Uada8dsD8t8N",
+        "scriptPubKey": "76a914f1860ee6416bedb085060cfd8204fb5f26e732e288ac",
+        "ismine": false,
+        "iswatchonly": true,
+        "isscript": false,
+        "iswitness": false,
+        "account": "PUBLIC QA WATCH ONLY",
+        "timestamp": 0
+      }
+    },
+    {
+      "role": "solvable-candidate",
+      "descriptor": "sh(multi(2,034fdcb8fa639cee441c8331fd47a2e5ff3447be24500ca7a5249971067c1d506b,02caf754272dc84563b0352b7a14311af55d245315ace27c65369e15f7151d41d1))#v70p0nwj",
+      "address": "tXSWaFL6aqckUs1odepRp5pNYX3DPgyMKZ",
+      "funding_amount": "0.3",
+      "label": "PUBLIC QA SOLVABLE",
+      "source_observation": {
+        "isvalid": true,
+        "address": "tXSWaFL6aqckUs1odepRp5pNYX3DPgyMKZ",
+        "scriptPubKey": "a9140ceaed6dd8a1e39b1398ccd67f652d87c0943ada87",
+        "ismine": false,
+        "iswatchonly": false,
+        "isscript": true,
+        "iswitness": false,
+        "script": "multisig",
+        "hex": "5221034fdcb8fa639cee441c8331fd47a2e5ff3447be24500ca7a5249971067c1d506b2102caf754272dc84563b0352b7a14311af55d245315ace27c65369e15f7151d41d152ae",
+        "sigsrequired": 2,
+        "pubkeys": [
+          "034fdcb8fa639cee441c8331fd47a2e5ff3447be24500ca7a5249971067c1d506b",
+          "02caf754272dc84563b0352b7a14311af55d245315ace27c65369e15f7151d41d1"
+        ],
+        "addresses": [
+          "TjTSwGpxTvXGzkzZnxBZeT5TdqRmqa25ff",
+          "TspC1g7ECYnRjFia3zF8BKeVdJgQRDE4BG"
+        ],
+        "account": "PUBLIC QA SOLVABLE"
+      },
+      "redeemScript": "5221034fdcb8fa639cee441c8331fd47a2e5ff3447be24500ca7a5249971067c1d506b2102caf754272dc84563b0352b7a14311af55d245315ace27c65369e15f7151d41d152ae"
+    }
+  ],
+  "generator_version": "/Yumekawa:0.16.5.2/",
+  "generator_chain": "historical-testnet",
+  "generator_height": 0,
+  "generator_archive_sha256": "2cfebb1af0436de90f8c142de6de710decc3713802800d1f7d7c9ab258e5900c",
+  "key_notice": "Intentionally public disposable synthetic wallet. Every key is compromised by publication and must never secure real assets.",
+  "scope": "Offline keys/scripts plus new Testnet7 funding; not genuine historical Testnet7 bookkeeping"
+}

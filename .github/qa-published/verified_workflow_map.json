@@ -1,0 +1,763 @@
+{
+  "schema": 1,
+  "scope": "Target-A-only retrospective partial behavioral annotations; no universal full-function PASS",
+  "input_result": {
+    "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/root/NATIVE_PHASE1_INTEGRATED_PUBLIC_RESULTS.json",
+    "sha256": "00e0a2796b20b0cf9af603c3215a6e21447b598136654de1eafa26fce187ee3a",
+    "cases": 113,
+    "runtime_methods": 152
+  },
+  "source_snapshot": {
+    "artifact_qa.py": {
+      "sha256": "1ee122d159f436a0b24aed1e171a11828dcb51f87c4a047d695469d325d8ff04",
+      "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/ci-publish/.github/qa-published/artifact_qa.py"
+    },
+    "cli_extensions.py": {
+      "sha256": "b99d79d9787f83b7fa0e660f253b960eac0fb39f03d4949b5569084a0b1dd320",
+      "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/ci-publish/.github/qa-published/cli_extensions.py"
+    },
+    "program_tools.py": {
+      "sha256": "cc8497c246b6475a45bfbafdfc23492f22866bb0497c6b5d817207a8ae310f38",
+      "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/ci-publish/.github/qa-published/program_tools.py"
+    },
+    "network_control.py": {
+      "sha256": "40d6edf84eb95e5242773bcebd93a56e84095c1e93eb4807aa5dc0da7302320c",
+      "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/ci-publish/.github/qa-published/network_control.py"
+    },
+    "rpc_completion.py": {
+      "sha256": "b1e5a9e89e9e094ca2b42f652881d76d1db43709428f7d089b7d2990732bca13",
+      "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/ci-publish/.github/qa-published/rpc_completion.py"
+    }
+  },
+  "application_policy": {
+    "requires_all_case_statuses": "PASS",
+    "require_reviewed_target_ownership": true,
+    "require_recorded_rpc_case": true,
+    "destination": "Deduplicate case_id into report.behavior_results[method][outcome] only after every requires_pass and required_evidence_fields check. Never call report.behavior under an unrelated current_case.",
+    "grading": "Keep existing PARTIAL grades and full_function_coverage=NOT CLAIMED. RC-SCHEMA is shared syntax coverage, not per-function semantic-negative coverage.",
+    "version": "Source hashes bind this snapshot; re-review changed workflow semantics."
+  },
+  "verified_rules": [
+    {
+      "method": "backupwallet",
+      "outcome": "positive",
+      "case_id": "funding-descriptor-and-independent-wallets",
+      "requires_pass": [
+        "funding-descriptor-and-independent-wallets",
+        "before-after-funded-restore"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "A backups before/after funding each restore to the exact ledger, retain a verifiable key and confirm a restored-wallet spend.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          369,
+          386
+        ],
+        [
+          "artifact_qa.py",
+          524,
+          546
+        ]
+      ],
+      "required_evidence_fields": {
+        "before-after-funded-restore": [
+          "A_before_balance",
+          "A_after_balance",
+          "A_before_spend",
+          "A_after_spend"
+        ]
+      }
+    },
+    {
+      "method": "createwallet",
+      "outcome": "positive",
+      "case_id": "funding-descriptor-and-independent-wallets",
+      "requires_pass": [
+        "funding-descriptor-and-independent-wallets",
+        "fund-A10-B5",
+        "bidirectional-legacy",
+        "message-signature-positive-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Fresh A has keys distinct from B, receives exact funding and signs/sends with its own key.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          369,
+          386
+        ],
+        [
+          "artifact_qa.py",
+          410,
+          436
+        ],
+        [
+          "artifact_qa.py",
+          510,
+          522
+        ]
+      ]
+    },
+    {
+      "method": "getnewaddress",
+      "outcome": "positive",
+      "case_id": "funding-descriptor-and-independent-wallets",
+      "requires_pass": [
+        "funding-descriptor-and-independent-wallets",
+        "fund-A10-B5",
+        "bidirectional-legacy",
+        "bidirectional-p2sh-segwit",
+        "bidirectional-bech32",
+        "message-signature-positive-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target-generated legacy/wrapped/native-v0 addresses receive ledger-accounted returns; its legacy key signs verifiably.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          369,
+          386
+        ],
+        [
+          "artifact_qa.py",
+          410,
+          436
+        ],
+        [
+          "artifact_qa.py",
+          510,
+          522
+        ]
+      ]
+    },
+    {
+      "method": "getaddressinfo",
+      "outcome": "positive",
+      "case_id": "PT03",
+      "requires_pass": [
+        "PT03",
+        "PT02"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Loaded dump-restored wallet explicitly owns the exact address generated before its original wallet dump.",
+      "source_refs": [
+        [
+          "program_tools.py",
+          169,
+          184
+        ]
+      ]
+    },
+    {
+      "method": "getbalances",
+      "outcome": "positive",
+      "case_id": "fund-A10-B5",
+      "requires_pass": [
+        "fund-A10-B5",
+        "bidirectional-legacy"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target balance is exactly10 initially, then equals the independent transfer/fee ledger.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          402,
+          407
+        ],
+        [
+          "artifact_qa.py",
+          410,
+          436
+        ]
+      ]
+    },
+    {
+      "method": "getdescriptorinfo",
+      "outcome": "positive",
+      "case_id": "auxiliary-and-watchonly-multisig-funding",
+      "requires_pass": [
+        "auxiliary-and-watchonly-multisig-funding",
+        "watch-only-two-independent-partial-PSBT-signers"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target checksum output builds importable descriptors that receive and jointly sign the intended P2WSH coin.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          115,
+          136
+        ],
+        [
+          "cli_extensions.py",
+          138,
+          165
+        ]
+      ]
+    },
+    {
+      "method": "importdescriptors",
+      "outcome": "positive",
+      "case_id": "auxiliary-and-watchonly-multisig-funding",
+      "requires_pass": [
+        "auxiliary-and-watchonly-multisig-funding",
+        "watch-only-two-independent-partial-PSBT-signers"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target imports produce the funded solvable2of2 output and two independent partial signatures combine into an accepted spend.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          115,
+          136
+        ],
+        [
+          "cli_extensions.py",
+          138,
+          165
+        ]
+      ]
+    },
+    {
+      "method": "deriveaddresses",
+      "outcome": "positive",
+      "case_id": "auxiliary-and-watchonly-multisig-funding",
+      "requires_pass": [
+        "auxiliary-and-watchonly-multisig-funding",
+        "watch-only-two-independent-partial-PSBT-signers"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Derived target multisig address identifies the sole funded solvable coin consumed by the two-signer flow.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          115,
+          136
+        ],
+        [
+          "cli_extensions.py",
+          138,
+          165
+        ]
+      ]
+    },
+    {
+      "method": "listunspent",
+      "outcome": "positive",
+      "case_id": "watch-only-two-independent-partial-PSBT-signers",
+      "requires_pass": [
+        "watch-only-two-independent-partial-PSBT-signers"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Exactly one coin at the expected address is solvable and funds the accepted multisig transaction.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          138,
+          165
+        ]
+      ]
+    },
+    {
+      "method": "walletcreatefundedpsbt",
+      "outcome": "positive",
+      "case_id": "watch-only-two-independent-partial-PSBT-signers",
+      "requires_pass": [
+        "watch-only-two-independent-partial-PSBT-signers"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target funds the explicit watched input; separate signer wallets complete an accepted2of2 transaction.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          138,
+          165
+        ]
+      ]
+    },
+    {
+      "method": "createrawtransaction",
+      "outcome": "positive",
+      "case_id": "raw-wallet-signing-and-missing-input-negative",
+      "requires_pass": [
+        "raw-wallet-signing-and-missing-input-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Real specified input survives funding/signing/admission/relay; separately missing input remains incomplete/rejected.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          183,
+          203
+        ]
+      ]
+    },
+    {
+      "method": "fundrawtransaction",
+      "outcome": "positive",
+      "case_id": "raw-wallet-signing-and-missing-input-negative",
+      "requires_pass": [
+        "raw-wallet-signing-and-missing-input-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Specified real input is funded with add_inputs=false and requested fee; result signs and passes admission/relay.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          183,
+          203
+        ]
+      ]
+    },
+    {
+      "method": "sendrawtransaction",
+      "outcome": "positive",
+      "case_id": "raw-wallet-signing-and-missing-input-negative",
+      "requires_pass": [
+        "raw-wallet-signing-and-missing-input-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target admits a fully signed transaction whose exact txid appears in reference mempool before mining.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          183,
+          203
+        ]
+      ]
+    },
+    {
+      "method": "sendtoaddress",
+      "outcome": "positive",
+      "case_id": "bidirectional-legacy",
+      "requires_pass": [
+        "bidirectional-legacy"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target sends1; recipient returns0.4 from the specific received output; exact fee ledger matches both balances.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          410,
+          436
+        ]
+      ]
+    },
+    {
+      "method": "getrawmempool",
+      "outcome": "positive",
+      "case_id": "bidirectional-legacy",
+      "requires_pass": [
+        "bidirectional-legacy"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target wait observes the exact reference-created return txid; confirmed ledger subsequently matches.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          410,
+          436
+        ]
+      ]
+    },
+    {
+      "method": "gettransaction",
+      "outcome": "positive",
+      "case_id": "bidirectional-legacy",
+      "requires_pass": [
+        "bidirectional-legacy"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target transaction fee participates in a ledger independently matched against the confirmed wallet balance.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          410,
+          436
+        ]
+      ]
+    },
+    {
+      "method": "signmessage",
+      "outcome": "positive",
+      "case_id": "message-signature-positive-negative",
+      "requires_pass": [
+        "message-signature-positive-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target-owned legacy P2PKH signature verifies independently on B; no SegWit message claim.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          510,
+          522
+        ]
+      ]
+    },
+    {
+      "method": "verifymessage",
+      "outcome": "positive",
+      "case_id": "message-signature-positive-negative",
+      "requires_pass": [
+        "message-signature-positive-negative"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target A verifies independent B signature. Old altered-message check on B is excluded from target-negative credit.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          510,
+          522
+        ]
+      ]
+    },
+    {
+      "method": "getwalletinfo",
+      "outcome": "positive",
+      "case_id": "encryption-lock-wrong-passphrase-change",
+      "requires_pass": [
+        "encryption-lock-wrong-passphrase-change"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target unlocked_until=0 after encryption/lock, and correct unlock permits independently verified signing.",
+      "source_refs": [
+        [
+          "cli_extensions.py",
+          78,
+          109
+        ]
+      ]
+    },
+    {
+      "method": "loadwallet",
+      "outcome": "positive",
+      "case_id": "PT03",
+      "requires_pass": [
+        "PT03"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Loaded dump-restored wallet owns the same previously generated address and explicitly retains private-key capability.",
+      "source_refs": [
+        [
+          "program_tools.py",
+          169,
+          184
+        ]
+      ]
+    },
+    {
+      "method": "unloadwallet",
+      "outcome": "positive",
+      "case_id": "before-after-funded-restore",
+      "requires_pass": [
+        "before-after-funded-restore"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Original A unloads, two copies restore/spend, and same original reload succeeds without already-loaded failure.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          524,
+          546
+        ]
+      ]
+    },
+    {
+      "method": "decoderawtransaction",
+      "outcome": "positive",
+      "case_id": "PT05",
+      "requires_pass": [
+        "PT05"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target RPC txid equals independent shipped tx-tool identity for nontrivial2input5output transaction; identity parity only.",
+      "source_refs": [
+        [
+          "program_tools.py",
+          193,
+          208
+        ]
+      ]
+    },
+    {
+      "method": "getblockchaininfo",
+      "outcome": "positive",
+      "case_id": "two-independent-node-startup-and-identity",
+      "requires_pass": [
+        "two-independent-node-startup-and-identity"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target explicitly reports chain=test, checked together with fixed Testnet7 genesis.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          768,
+          783
+        ]
+      ]
+    },
+    {
+      "method": "getblockhash",
+      "outcome": "positive",
+      "case_id": "two-independent-node-startup-and-identity",
+      "requires_pass": [
+        "two-independent-node-startup-and-identity"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target getblockhash0 equals fixed Testnet7 genesis, also obtained through the actual target CLI.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          768,
+          783
+        ]
+      ]
+    },
+    {
+      "method": "getconnectioncount",
+      "outcome": "positive",
+      "case_id": "networkactive-off-on-and-reconnect",
+      "requires_pass": [
+        "networkactive-off-on-and-reconnect"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Target count becomes0 when disabled and positive after owned-peer reconnect.",
+      "source_refs": [
+        [
+          "network_control.py",
+          51,
+          74
+        ]
+      ]
+    },
+    {
+      "method": "getnewaddress",
+      "outcome": "negative",
+      "case_id": "funding-descriptor-and-independent-wallets",
+      "requires_pass": [
+        "funding-descriptor-and-independent-wallets"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Inactive Testnet7 bech32m address request is explicitly rejected.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          369,
+          386
+        ]
+      ]
+    },
+    {
+      "method": "sendtoaddress",
+      "outcome": "negative",
+      "case_id": "invalid-address-and-watchonly-signing",
+      "requires_pass": [
+        "invalid-address-and-watchonly-signing"
+      ],
+      "rpc_owner": "target-A",
+      "postcondition": "Spend far exceeding proved target balance is rejected; rejection class only, no exact per-call code assertion.",
+      "source_refs": [
+        [
+          "artifact_qa.py",
+          547,
+          551
+        ]
+      ]
+    }
+  ],
+  "counts": {
+    "positive_methods_newly_annotatable": 25,
+    "negative_rules": 2,
+    "remaining_phase1_without_positive": 12
+  },
+  "remaining_phase1_methods": [
+    "abandontransaction",
+    "abortprivatebroadcast",
+    "abortrescan",
+    "enumeratesigners",
+    "getblockfrompeer",
+    "getmempoolinfo",
+    "help",
+    "loadtxoutset",
+    "pruneblockchain",
+    "rescanblockchain",
+    "stop",
+    "walletdisplayaddress"
+  ],
+  "new_final_rules_require_own_PASS": [
+    {
+      "method": "stop",
+      "outcome": "positive",
+      "case_id": "graceful-owned-node-stop-target-A",
+      "requires_pass": [
+        "graceful-owned-node-stop-target-A"
+      ],
+      "required_fields": {
+        "rpc_owner": "target-A",
+        "exit_code": 0
+      },
+      "scope": "Direct RPC stop, wait45 and exit0 assertion; old prerequisite/fallback cleanup does not qualify."
+    },
+    {
+      "method": "getmempoolinfo",
+      "outcome": "positive",
+      "case_id": "target-mempool-fields-and-membership",
+      "requires_pass": [
+        "target-mempool-fields-and-membership"
+      ],
+      "scope": "New final target field/membership assertions; absent from old phase1."
+    },
+    {
+      "method": "verifymessage",
+      "outcome": "negative",
+      "case_id": "target-message-signature-positive-negative",
+      "requires_pass": [
+        "target-message-signature-positive-negative"
+      ],
+      "scope": "New final target altered/wrong-address/malformedBase64 assertions; never backfill reference-B-only negative."
+    }
+  ],
+  "separate_storage_profile": {
+    "path": "/mnt/DATA-WD-16TB/codex-temp-overflow/20261204T025111-69f17b7eee60/root/STORAGE_PROFILE_NATIVE_PUBLIC_RESULTS.json",
+    "sha256": "8a57986a8c7c9731eeac7f713641127814f08f40c9c6cc2d7d3bf2ea5b4636c5",
+    "rules": [
+      {
+        "method": "abandontransaction",
+        "case_id": "SS04",
+        "requires_pass": [
+          "SS04"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "Real unbroadcast tx absent from both mempools; abandon restores exact balance/inputs and flag."
+      },
+      {
+        "method": "abortrescan",
+        "case_id": "SS05",
+        "requires_pass": [
+          "SS05"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "Actual scanning state plus active-RPC barrier precede successful abort/interruption."
+      },
+      {
+        "method": "pruneblockchain",
+        "case_id": "SS07",
+        "requires_pass": [
+          "SS07"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "Whole raw files physically deleted; old body unavailable while header/UTXO/tip survive."
+      },
+      {
+        "method": "getblockfrompeer",
+        "case_id": "SS09",
+        "requires_pass": [
+          "SS09"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "Missing old body actually retrieved from full reference without tip change."
+      },
+      {
+        "method": "waitfornewblock",
+        "case_id": "SS03",
+        "requires_pass": [
+          "SS03"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "All3waiters active before real1000to1001relay; exact final height/hash match."
+      },
+      {
+        "method": "waitforblockheight",
+        "case_id": "SS03",
+        "requires_pass": [
+          "SS03"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "All3waiters active before real1000to1001relay; exact final height/hash match."
+      },
+      {
+        "method": "waitforblock",
+        "case_id": "SS03",
+        "requires_pass": [
+          "SS03"
+        ],
+        "rpc_owner": "storage-target",
+        "postcondition": "All3waiters active before real1000to1001relay; exact final height/hash match."
+      }
+    ],
+    "limits": "Native evidence only; require each target ABI own matching PASS before credit. Do not attach absent SS cases to phase1."
+  },
+  "genuine_prerequisites": [
+    {
+      "methods": [
+        "enumeratesigners",
+        "walletdisplayaddress"
+      ],
+      "category": "external_signer",
+      "status": "Physical hardware BLOCKED; configured mock is separately preparable",
+      "reason": "RC029 proves default no-signer errors. rpc/external_signer.cpp45-46 requires -signer=<cmd>. A mock cannot claim physical hardware coverage."
+    },
+    {
+      "methods": [
+        "abortprivatebroadcast"
+      ],
+      "category": "private_broadcast_service_and_active_queue",
+      "status": "NOT RUN; separately prepared owned Tor/I2P profile required",
+      "reason": "Only missing-id rejection proved; no active private queue. rpc/mempool.cpp118-122 requires reachable Tor/I2P. Loopback P2P does not prove privacy transport."
+    },
+    {
+      "methods": [
+        "loadtxoutset"
+      ],
+      "category": "unsupported_Testnet7_assumeutxo",
+      "status": "N/A positive activation under unchanged shipped parameters",
+      "reason": "CTestNetParams m_assumeutxo_data is empty (kernel/chainparams.cpp272); RC032 dump/rejection PASS. Do not change checkpoint/consensus data."
+    },
+    {
+      "methods": [
+        "migratewallet"
+      ],
+      "category": "genuine_historical_Testnet7_BDB_history",
+      "status": "BLOCKED only for unavailable old Testnet7 transaction history",
+      "reason": "Offline historical Testnet fixture plus new Testnet7 funding proves keys/scripts, not unavailable original Testnet7 bookkeeping."
+    },
+    {
+      "methods": [],
+      "category": "inactive_Testnet7_Taproot",
+      "status": "N/A positive Taproot spend under unchanged activation",
+      "reason": "Legacy/wrapped/native-v0 positives do not imply Taproot support; valid syntax/rejection can be tested separately."
+    }
+  ],
+  "reachable_assertion_gaps": [
+    {
+      "method": "rescanblockchain",
+      "reason": "Explicit return bounds ignored; restorewallet may already rescan on load. Funded restored state proves combined workflow, not independent normal-range completion. SS05 proves genuine initiation/cancellation only."
+    },
+    {
+      "method": "help",
+      "reason": "Runtime help parsing/shared syntax rejection is infrastructure evidence; no purpose-built documented-response assertion."
+    },
+    {
+      "method": "getmempoolinfo",
+      "reason": "Old startup call lacks field postconditions; new final case may qualify only after PASS."
+    },
+    {
+      "method": "stop",
+      "reason": "Old cleanup may use terminate/kill; new explicit graceful target case may qualify only after PASS."
+    }
+  ],
+  "integration_binding": {
+    "review": "Coordinator reviewed the integration and unchanged audited base-wallet postconditions. Added target-only controls and restart are separately runtime-verified. Any subsequent source change withholds these annotations until re-reviewed.",
+    "sources": {
+      "artifact_qa.py": "9de8e1a966d149db57f9fc20790cd31b3b64e39006ee1f0832863b776e6e1b05",
+      "cli_extensions.py": "b99d79d9787f83b7fa0e660f253b960eac0fb39f03d4949b5569084a0b1dd320",
+      "program_tools.py": "cc8497c246b6475a45bfbafdfc23492f22866bb0497c6b5d817207a8ae310f38",
+      "network_control.py": "40d6edf84eb95e5242773bcebd93a56e84095c1e93eb4807aa5dc0da7302320c",
+      "rpc_completion.py": "b1e5a9e89e9e094ca2b42f652881d76d1db43709428f7d089b7d2990732bca13",
+      "storage_profile.py": "019d664f776db02cfbfe9e2ba5f9baddfc05fa314cf60d96e1872f2860db6216",
+      "legacy_rich.py": "954095e38669e82e196400d436b9861fe4a021b6fbd6b8c0d6249875132c5420",
+      "focused_legacy_recovery.py": "156201680cd30d75431ffba2a1e530c96a7cb50039e3eedcc119d6589cf604a8",
+      "qa_indexes.py": "08504111ef94017ad5ed2aae895600057f0d9abb8c4b9259e1ccc23be8cc10d3"
+    }
+  }
+}
