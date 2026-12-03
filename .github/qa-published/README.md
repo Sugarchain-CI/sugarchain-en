@@ -1,5 +1,7 @@
 # Published artifact CLI QA — R3
 
+Checksum verification reads authenticated plaintext from `gpgv --output -` and machine status from a separate descriptor. This avoids the GnuPG2.5.21 file-output regression while retaining exit-code, pinned-signer and independent manifest-equality checks. [Upstream report](https://lists.gnupg.org/pipermail/gnupg-devel/2026-November/036509.html).
+
 This is an initial executable subset of the approved Testnet7 plan, not a claim of full-plan or full-RPC coverage. It does not build source, execute GUI tests, access public peers or handle user wallets. The coordinator owns publication and dispatch.
 
 ## Repository layout and registration
