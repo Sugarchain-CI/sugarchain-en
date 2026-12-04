@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "source": {
+    "source_commit": "7adfafad0a9676f0376cd7af5a392ffdbcd80283",
+    "release": "v31.1.2-en.13",
+    "execution": "Native Linux GUI",
+    "original_receipt": "gui-linux/evidence/G09_ORDINARY_SIGN_CONTROLS.json",
+    "original_receipt_sha256": "903f83a8d2c9eb2f0a754b02b672f60e6cef2e447103326415ba8b1a28cec760",
+    "independent_Linux_CLI_receipt_sha256": "7e4f7469854a2a85e95860aba311da50cd21eb7bd97e2922ef3f3585d201b885"
+  },
+  "vector": {
+    "address": "TfNjJdTuaP6voefTWM2LnYTwySoFNSkkgC",
+    "message": "Offline message controls: 한국어 & punctuation",
+    "signature": "H4AxYdEhgnml3D3fURo+bFTUPmWKV2if26jzxWqsmf0SYHT+i5nkgYLk86OR1G8/qxV2lu3ehCTeqS3hIh++kJY="
+  },
+  "notice": "Public message/address/signature only. No private key, credential, wallet or funding required."
+}

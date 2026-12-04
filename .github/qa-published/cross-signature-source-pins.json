@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "files": {
+    "cross_signature_qa.py": "2e24e1317ddd2768b22c3602701c7de045b8cd96350c57033a4689418182bf7e",
+    "public-linux-gui-signature.json": "b508b8eb63e3d18f60fd57212d406d2d1ff0084261d4996ae7147d6579064c32",
+    "artifact_qa.py": "d44b5a9e6c2f1a7d1beb73c922c284ca5c47283758b40f74451fae93faf505f2",
+    "qa_indexes.py": "08504111ef94017ad5ed2aae895600057f0d9abb8c4b9259e1ccc23be8cc10d3",
+    "matrix.json": "26b1480116b103dff01ba67a626d713e7ee5fafab09c8f84b1e2a5d4f020c362",
+    "release-public.asc": "2efa1b08afe8edf55d2ac069c660895cc9731ec81715aa4fe36d45d4965545fb"
+  },
+  "frozen_asset_sha256": {
+    "sugarchain-en-31.1.2-macos-arm64-cli.tar.gz": "cf69208a8dcef3065b743354383ac77948c7413d801701b68b0edf08d40bb8c9",
+    "sugarchain-en-31.1.2-x86_64-linux-gnu.tar.gz": "60b1f00aa2cbdeded1fb3197258ea97822dad8f20c723fbdab32e117014e0a1c"
+  }
+}

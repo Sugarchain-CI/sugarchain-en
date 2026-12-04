@@ -1,0 +1,36 @@
+name: Public P0 signature receiver (manual only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: published-public-signature-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  receive:
+    name: Linux GUI signature on native Apple Silicon CLI
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare existing native runtime
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          set -euo pipefail
+          if ! command -v gpg >/dev/null || ! command -v gpgv >/dev/null; then
+            brew install --force-bottle gnupg
+            qa_gnupg_bin="$(brew --prefix gnupg)/bin"
+            export PATH="$qa_gnupg_bin:$PATH"
+            printf '%s\n' "$qa_gnupg_bin" >> "$GITHUB_PATH"
+          fi
+          gpgv --version
+      - name: Verify existing public signature only
+        run: |
+          python3 .github/qa-published/cross_signature_qa.py \
+            --target macos-arm64 --output "$RUNNER_TEMP/public-signature-qa-macos-arm64"
