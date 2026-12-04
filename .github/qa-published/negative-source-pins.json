@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "scope": "Finite negative profile controller + exact imported published-QA APIs; shipping binaries authenticated independently",
+  "files": {
+    "artifact_qa.py": "d44b5a9e6c2f1a7d1beb73c922c284ca5c47283758b40f74451fae93faf505f2",
+    "cli_extensions.py": "b99d79d9787f83b7fa0e660f253b960eac0fb39f03d4949b5569084a0b1dd320",
+    "finite_negative_states.py": "6eca4522595668ebcdcf0ffa64ba10ddb8adb539e6988ad995368d16c97b598d",
+    "focused_legacy_recovery.py": "156201680cd30d75431ffba2a1e530c96a7cb50039e3eedcc119d6589cf604a8",
+    "legacy_rich.py": "954095e38669e82e196400d436b9861fe4a021b6fbd6b8c0d6249875132c5420",
+    "negative_published_qa.py": "9e48030260a4688685760411d976905a3018a4e7a3bfc811a0675e270f1a04ae",
+    "network_control.py": "40d6edf84eb95e5242773bcebd93a56e84095c1e93eb4807aa5dc0da7302320c",
+    "program_tools.py": "cc8497c246b6475a45bfbafdfc23492f22866bb0497c6b5d817207a8ae310f38",
+    "qa_indexes.py": "08504111ef94017ad5ed2aae895600057f0d9abb8c4b9259e1ccc23be8cc10d3",
+    "rpc_completion.py": "b1e5a9e89e9e094ca2b42f652881d76d1db43709428f7d089b7d2990732bca13",
+    "segwit_address.py": "fbeb2a01fdae651877262c4902d237dd28d56f0e35b0fc137d3dd97854b18b08",
+    "storage_profile.py": "019d664f776db02cfbfe9e2ba5f9baddfc05fa314cf60d96e1872f2860db6216",
+    "matrix.json": "26b1480116b103dff01ba67a626d713e7ee5fafab09c8f84b1e2a5d4f020c362",
+    "verified_workflow_map.json": "d7aac215e7d7bb56b5b5681121da8d3bd7d63e84e86ca94b72c49a5668c580b2",
+    "release-public.asc": "2efa1b08afe8edf55d2ac069c660895cc9731ec81715aa4fe36d45d4965545fb"
+  }
+}

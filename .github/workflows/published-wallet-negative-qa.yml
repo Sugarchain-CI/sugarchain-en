@@ -1,0 +1,103 @@
+name: Published wallet error states (manual only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Published CLI target; no source builds
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - linux-arm64
+          - linux-armhf
+          - linux-ppc64
+          - linux-riscv64
+          - macos-arm64
+          - macos-x86_64
+
+permissions:
+  contents: read
+
+concurrency:
+  group: published-negative-states-${{ github.ref }}-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - id: matrix
+        env:
+          QA_REQUESTED_TARGET: ${{ inputs.target }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          config = json.loads(Path('.github/qa-published/matrix.json').read_text())
+          allowed = ['linux-arm64', 'linux-armhf', 'linux-ppc64', 'linux-riscv64', 'macos-arm64', 'macos-x86_64']
+          selected = allowed if os.environ['QA_REQUESTED_TARGET'] == 'all' else [os.environ['QA_REQUESTED_TARGET']]
+          assert all(target in allowed for target in selected)
+          matrix = {'include': [{'target': target, 'runner': config['targets'][target]['runner']} for target in selected]}
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('matrix=' + json.dumps(matrix, separators=(',', ':')) + '\n')
+          PY
+
+  negative:
+    name: Wallet error states (${{ matrix.target }})
+    needs: matrix
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install binary runtime dependencies (no source builds)
+        env:
+          QA_TARGET: ${{ matrix.target }}
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            if ! command -v gpg >/dev/null || ! command -v gpgv >/dev/null; then
+              brew install --force-bottle gnupg
+              qa_gnupg_bin="$(brew --prefix gnupg)/bin"
+              export PATH="$qa_gnupg_bin:$PATH"
+              printf '%s\n' "$qa_gnupg_bin" >> "$GITHUB_PATH"
+            fi
+            command -v gpg
+            command -v gpgv
+            gpgv --version
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends gnupg
+            case "$QA_TARGET" in
+              linux-armhf) cross=armhf; emulator=arm ;;
+              linux-ppc64) cross=ppc64; emulator=ppc64 ;;
+              linux-riscv64) cross=riscv64; emulator=riscv64 ;;
+              *) cross=; emulator= ;;
+            esac
+            if [[ -n "$cross" ]]; then
+              sudo apt-get install -y --no-install-recommends qemu-user qemu-user-static binfmt-support \
+                "libc6-${cross}-cross" "libstdc++6-${cross}-cross" "libgcc-s1-${cross}-cross" "libatomic1-${cross}-cross"
+              sudo update-binfmts --enable "qemu-${emulator}"
+              test -f "/proc/sys/fs/binfmt_misc/qemu-${emulator}"
+            fi
+          fi
+      - name: Finite published wallet error states (no prior suite rerun)
+        env:
+          QA_TARGET: ${{ matrix.target }}
+          FIXTURE_PIN: ed1590a69f9985db322758a57ff60fadbb4c401f9fb46c4201ea66d431799b29
+        run: |
+          python3 .github/qa-published/negative_published_qa.py \
+            --target "$QA_TARGET" \
+            --public-key .github/qa-published/release-public.asc \
+            --fixture qa-fixtures/testnet7 --fixture-manifest-sha256 "$FIXTURE_PIN" \
+            --node-timeout 900 \
+            --output "$RUNNER_TEMP/finite-negative-qa-$QA_TARGET"
