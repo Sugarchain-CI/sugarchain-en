@@ -437,6 +437,64 @@ void TestGUIWatchOnly(interfaces::Node& node, TestChain100Setup& test)
     QVERIFY(DecodeRawPSBT(psbt, MakeByteSpan(*decoded_psbt), err));
 }
 
+//! "Create Unsigned" in a wallet with private keys must not put signatures in the PSBT.
+void TestGUICreateUnsignedWithPrivateKeys(interfaces::Node& node, TestChain100Setup& test)
+{
+    const std::shared_ptr<CWallet>& wallet = SetupDescriptorsWallet(node, test);
+
+    std::unique_ptr<const PlatformStyle> platformStyle(PlatformStyle::instantiate("other"));
+    MiniGUI mini_gui(node, platformStyle.get());
+    mini_gui.initModelForWallet(node, wallet, platformStyle.get());
+    SendCoinsDialog& sendCoinsDialog = mini_gui.sendCoinsDialog;
+    QVERIFY(!mini_gui.walletModel->wallet().privateKeysDisabled());
+    mini_gui.walletModel->pollBalanceChanged();
+
+    // Offer "Create Unsigned" next to "Send".
+    QVERIFY(mini_gui.optionsModel.setOption(OptionsModel::EnablePSBTControls, true));
+    sendCoinsDialog.getCoinControl()->destChange = PKHash{test.coinbaseKey.GetPubKey()};
+
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, [&]() {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            if (widget->inherits("QMessageBox") && widget->objectName().compare("psbt_copied_message") == 0) {
+                QAbstractButton* button = qobject_cast<QMessageBox*>(widget)->button(QMessageBox::Discard);
+                button->setEnabled(true);
+                button->click();
+                timer.stop();
+                break;
+            }
+        }
+    });
+    timer.start(500);
+
+    const size_t transactions_before{WITH_LOCK(wallet->cs_wallet, return wallet->mapWallet.size())};
+    QApplication::clipboard()->clear();
+    // The coinbase outputs are P2PK, so a signed input has a non-empty scriptSig.
+    SendCoins(*wallet.get(), sendCoinsDialog, PKHash(), 5 * COIN, /*rbf=*/false, QMessageBox::Save);
+    const std::string psbt_string{QApplication::clipboard()->text().toStdString()};
+    QVERIFY(!psbt_string.empty());
+
+    std::optional<std::vector<unsigned char>> decoded_psbt = DecodeBase64(psbt_string);
+    QVERIFY(decoded_psbt);
+    PartiallySignedTransaction psbt;
+    std::string err;
+    QVERIFY2(DecodeRawPSBT(psbt, MakeByteSpan(*decoded_psbt), err), err.c_str());
+    QVERIFY(psbt.tx);
+    QVERIFY(!psbt.tx->vin.empty());
+    for (size_t i = 0; i < psbt.tx->vin.size(); ++i) {
+        QVERIFY(psbt.tx->vin[i].scriptSig.empty());
+        QVERIFY(psbt.tx->vin[i].scriptWitness.IsNull());
+        QVERIFY(psbt.inputs[i].final_script_sig.empty());
+        QVERIFY(psbt.inputs[i].final_script_witness.IsNull());
+        QVERIFY(psbt.inputs[i].partial_sigs.empty());
+        QVERIFY(psbt.inputs[i].non_witness_utxo || !psbt.inputs[i].witness_utxo.IsNull());
+    }
+    // Nothing was committed or broadcast.
+    QCOMPARE(WITH_LOCK(wallet->cs_wallet, return wallet->mapWallet.size()), transactions_before);
+
+    QVERIFY(mini_gui.optionsModel.setOption(OptionsModel::EnablePSBTControls, false));
+}
+
 void TestGUI(interfaces::Node& node)
 {
     // Set up wallet and chain with 105 blocks (5 mature blocks for spending).
@@ -455,6 +513,9 @@ void TestGUI(interfaces::Node& node)
     // Legacy watch-only wallet test
     // Verify PSBT creation.
     TestGUIWatchOnly(node, test);
+
+    // Verify unsigned PSBT creation in a wallet with private keys.
+    TestGUICreateUnsignedWithPrivateKeys(node, test);
 }
 
 } // namespace
