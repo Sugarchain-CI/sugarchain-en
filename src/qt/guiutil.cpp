@@ -135,6 +135,26 @@ void AddButtonShortcut(QAbstractButton* button, const QKeySequence& shortcut)
     QObject::connect(new QShortcut(shortcut, button), &QShortcut::activated, [button]() { button->animateClick(); });
 }
 
+QString RemoveConflictingMnemonic(const QString& text, const QKeySequence& shortcut)
+{
+    if (shortcut.isEmpty() || QKeySequence::mnemonic(text) != shortcut) return text;
+    for (qsizetype i = 0; i + 1 < text.size(); ++i) {
+        if (text[i] != u'&') continue;
+        if (text[i + 1] == u'&') {
+            // "&&" is a literal ampersand.
+            ++i;
+            continue;
+        }
+        if (i > 0 && text[i - 1] == u'(' && i + 2 < text.size() && text[i + 2] == u')') {
+            qsizetype start{i - 1};
+            while (start > 0 && text[start - 1].isSpace()) --start;
+            return QString{text}.remove(start, i + 3 - start);
+        }
+        return QString{text}.remove(i, 1);
+    }
+    return text;
+}
+
 bool parseBitcoinURI(const QUrl &uri, SendCoinsRecipient *out)
 {
     // return if URI is not valid or is no sugarchain: URI
@@ -412,7 +432,7 @@ void bringToFront(QWidget* w)
 
 void handleCloseWindowShortcut(QWidget* w)
 {
-    QObject::connect(new QShortcut(QKeySequence(QObject::tr("Ctrl+W")), w), &QShortcut::activated, w, &QWidget::close);
+    QObject::connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W), w), &QShortcut::activated, w, &QWidget::close);
 }
 
 void openDebugLogfile()
