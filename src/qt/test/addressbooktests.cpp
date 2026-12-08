@@ -262,12 +262,19 @@ int OpenAndCountPicker(SignVerifyMessageDialog& dialog, QPushButton* button, boo
 void TestSignVerifyAddressPickers(interfaces::Node& node)
 {
     const QKeySequence alt_a{Qt::ALT | Qt::Key_A};
+#ifdef Q_OS_MACOS
+    // Qt does not register mnemonics on macOS, so no label conflicts with
+    // Alt+A there and the label is kept as it is.
+    QVERIFY(QKeySequence::mnemonic("Clear &All").isEmpty());
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &All", alt_a), QString{"Clear &All"});
+#else
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &All", alt_a), QString{"Clear All"});
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &all", alt_a), QString{"Clear all"});
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic(QString::fromUtf8("모두 지우기(&A)"), alt_a), QString::fromUtf8("모두 지우기"));
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear (&A)", alt_a), QString{"Clear"});
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic("R&&D &All", alt_a), QString{"R&&D All"});
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic(QString::fromUtf8("Alles &Zurücksetzen"), alt_a), QString::fromUtf8("Alles &Zurücksetzen"));
+#endif
     QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &All", QKeySequence{Qt::ALT | Qt::Key_L}), QString{"Clear &All"});
 
     TestChain100Setup test;
