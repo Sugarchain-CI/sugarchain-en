@@ -514,16 +514,14 @@ RPCConsole::RPCConsole(interfaces::Node& node, const PlatformStyle *_platformSty
     ui->clearButton->setIcon(platformStyle->SingleColorIcon(":/icons/remove"));
 
     ui->fontBiggerButton->setIcon(platformStyle->SingleColorIcon(":/icons/fontbigger"));
-    //: Main shortcut to increase the RPC console font size.
-    ui->fontBiggerButton->setShortcut(tr("Ctrl++"));
-    //: Secondary shortcut to increase the RPC console font size.
-    GUIUtil::AddButtonShortcut(ui->fontBiggerButton, tr("Ctrl+="));
+    // Main and secondary shortcuts to increase the RPC console font size.
+    ui->fontBiggerButton->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Plus));
+    GUIUtil::AddButtonShortcut(ui->fontBiggerButton, QKeySequence(Qt::CTRL | Qt::Key_Equal));
 
     ui->fontSmallerButton->setIcon(platformStyle->SingleColorIcon(":/icons/fontsmaller"));
-    //: Main shortcut to decrease the RPC console font size.
-    ui->fontSmallerButton->setShortcut(tr("Ctrl+-"));
-    //: Secondary shortcut to decrease the RPC console font size.
-    GUIUtil::AddButtonShortcut(ui->fontSmallerButton, tr("Ctrl+_"));
+    // Main and secondary shortcuts to decrease the RPC console font size.
+    ui->fontSmallerButton->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Minus));
+    GUIUtil::AddButtonShortcut(ui->fontSmallerButton, QKeySequence(Qt::CTRL | Qt::Key_Underscore));
 
     ui->promptIcon->setIcon(platformStyle->SingleColorIcon(QStringLiteral(":/icons/prompticon")));
 
@@ -1351,10 +1349,10 @@ QString RPCConsole::tabTitle(TabTypes tab_type) const
 QKeySequence RPCConsole::tabShortcut(TabTypes tab_type) const
 {
     switch (tab_type) {
-    case TabTypes::INFO: return QKeySequence(tr("Ctrl+I"));
-    case TabTypes::CONSOLE: return QKeySequence(tr("Ctrl+T"));
-    case TabTypes::GRAPH: return QKeySequence(tr("Ctrl+N"));
-    case TabTypes::PEERS: return QKeySequence(tr("Ctrl+P"));
+    case TabTypes::INFO: return QKeySequence(Qt::CTRL | Qt::Key_I);
+    case TabTypes::CONSOLE: return QKeySequence(Qt::CTRL | Qt::Key_T);
+    case TabTypes::GRAPH: return QKeySequence(Qt::CTRL | Qt::Key_N);
+    case TabTypes::PEERS: return QKeySequence(Qt::CTRL | Qt::Key_P);
     } // no default case, so the compiler can warn about missing cases
 
     assert(false);
