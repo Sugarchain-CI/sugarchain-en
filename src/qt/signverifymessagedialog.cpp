@@ -37,6 +37,12 @@ SignVerifyMessageDialog::SignVerifyMessageDialog(const PlatformStyle *_platformS
     ui->verifyMessageButton_VM->setIcon(platformStyle->SingleColorIcon(":/icons/transaction_0"));
     ui->clearButton_VM->setIcon(platformStyle->SingleColorIcon(":/icons/remove"));
 
+    // The address book buttons use Alt+A. The English "Clear &All" label and
+    // several translations give the clear buttons the same key, which made
+    // Alt+A ambiguous so that neither button was activated.
+    ui->clearButton_SM->setText(GUIUtil::RemoveConflictingMnemonic(ui->clearButton_SM->text(), ui->addressBookButton_SM->shortcut()));
+    ui->clearButton_VM->setText(GUIUtil::RemoveConflictingMnemonic(ui->clearButton_VM->text(), ui->addressBookButton_VM->shortcut()));
+
     GUIUtil::setupAddressWidget(ui->addressIn_SM, this);
     GUIUtil::setupAddressWidget(ui->addressIn_VM, this);
 
