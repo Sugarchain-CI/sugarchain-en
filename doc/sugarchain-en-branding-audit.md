@@ -2,8 +2,9 @@
 
 Current names are `Sugarchain En` (product), `SugarchainEn` (CMake project), and
 `decryp2kanon/sugarchain-en` (repository). The default branch is `en`.
-Executable names, `.sugarchain`, payment URI scheme, coin units, consensus,
-network identifiers, and the P2P user-agent name are outside this rename.
+Executable names, `.sugarchain`, payment URI scheme, coin units, consensus and
+network identifiers are outside this rename. The P2P user-agent name changed
+separately; see [P2P user-agent name](#p2p-user-agent-name).
 
 ## Remaining product branding completed on 2026-11-18
 
@@ -114,6 +115,17 @@ directly. Windows/macOS native runtime and package installation were not tested;
 their existing resource metadata was inspected. Strict parsing of the complete
 Debian copyright file still reports the pre-existing missing Roboto Mono
 copyright field; the changed identity/asset paragraphs passed separately.
+
+## P2P user-agent name
+
+On 2026-12-08 the user-agent name changed from `Satoshi` to `En` at the project
+owner's request. Nodes now report `/En:<version>/` in the P2P `version` message,
+the `subversion` field of `getnetworkinfo` and the Node window. Comments added
+with `-uacomment` are appended as before. Remote peers' user agents are shown as
+received. Node logic only records and displays peer user agents, so the change
+does not affect consensus, peer selection or connections to peers that report
+`Satoshi`. The statements above that the user agent was preserved describe the
+state on 2026-11-18.
 
 ## Permitted historical references
 
