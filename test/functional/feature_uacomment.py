@@ -17,6 +17,9 @@ class UacommentTest(BitcoinTestFramework):
         self.setup_clean_chain = True
 
     def run_test(self):
+        self.log.info("test the user agent name")
+        assert self.nodes[0].getnetworkinfo()["subversion"].startswith("/En:")
+
         self.log.info("test multiple -uacomment")
         test_uacomment = self.nodes[0].getnetworkinfo()["subversion"][-12:-1]
         assert_equal(test_uacomment, "(testnode0)")

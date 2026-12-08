@@ -35,7 +35,7 @@ static void SetupBitcoinUtilArgs(ArgsManager &argsman)
 
     argsman.AddArg("-version", "Print version and exit", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
 
-    argsman.AddCommand("grind", "Perform proof of work on hex header string");
+    argsman.AddCommand("grind", "Perform proof of work on hex header string, using the proof-of-work hash of the selected chain");
 
     SetupChainParamsBaseOptions(argsman);
 }
@@ -91,7 +91,7 @@ static int AppInitUtil(ArgsManager& args, int argc, char* argv[])
     return CONTINUE_EXECUTION;
 }
 
-static void grind_task(uint32_t nBits, CBlockHeader header, uint32_t offset, uint32_t step, std::atomic<bool>& found, uint32_t& proposed_nonce)
+static void grind_task(uint32_t nBits, CBlockHeader header, uint32_t offset, uint32_t step, bool yespower, std::atomic<bool>& found, uint32_t& proposed_nonce)
 {
     arith_uint256 target;
     bool neg, over;
@@ -102,10 +102,15 @@ static void grind_task(uint32_t nBits, CBlockHeader header, uint32_t offset, uin
     uint32_t finish = std::numeric_limits<uint32_t>::max() - step;
     finish = finish - (finish % step) + offset;
 
+    // A YespowerSugar hash is slow, so check for a result from another thread
+    // after every hash instead of after a batch of 5000.
+    const uint32_t batch{yespower ? 1U : 5000U};
     while (!found && header.nNonce < finish) {
-        const uint32_t next = (finish - header.nNonce < 5000*step) ? finish : header.nNonce + 5000*step;
+        const uint32_t next = (finish - header.nNonce < batch*step) ? finish : header.nNonce + batch*step;
         do {
-            if (UintToArith256(header.GetHash()) <= target) {
+            // Sugarchain chains check YespowerSugar; the block identifier stays SHA256d.
+            const uint256 pow_hash{yespower ? header.GetPoWHash() : header.GetHash()};
+            if (UintToArith256(pow_hash) <= target) {
                 if (!found.exchange(true)) {
                     proposed_nonce = header.nNonce;
                 }
@@ -130,6 +135,7 @@ static int Grind(const std::vector<std::string>& args, std::string& strPrint)
     }
 
     uint32_t nBits = header.nBits;
+    const bool yespower{Params().GetConsensus().fYespowerSugar};
     std::atomic<bool> found{false};
     uint32_t proposed_nonce{};
 
@@ -137,7 +143,7 @@ static int Grind(const std::vector<std::string>& args, std::string& strPrint)
     int n_tasks = std::max(1u, std::thread::hardware_concurrency());
     threads.reserve(n_tasks);
     for (int i = 0; i < n_tasks; ++i) {
-        threads.emplace_back(grind_task, nBits, header, i, n_tasks, std::ref(found), std::ref(proposed_nonce));
+        threads.emplace_back(grind_task, nBits, header, i, n_tasks, yespower, std::ref(found), std::ref(proposed_nonce));
     }
     for (auto& t : threads) {
         t.join();
