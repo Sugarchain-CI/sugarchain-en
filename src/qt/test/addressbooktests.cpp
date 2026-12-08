@@ -239,7 +239,16 @@ int OpenAndCountPicker(SignVerifyMessageDialog& dialog, QPushButton* button, boo
         // Closing a modal picker does not reactivate the dialog on every
         // platform plugin, and window shortcuts need an active window.
         dialog.activateWindow();
-        if (!QTest::qWaitForWindowActive(&dialog)) return -2;
+        if (!QTest::qWaitForWindowActive(&dialog)) {
+            // The minimal platform plugin on Windows does not deliver window
+            // system events, so activation never arrives. Make the dialog the
+            // active window directly; the key press is still a real one.
+            QT_WARNING_PUSH
+            QT_WARNING_DISABLE_DEPRECATED
+            QApplication::setActiveWindow(&dialog);
+            QT_WARNING_POP
+        }
+        if (!dialog.isActiveWindow()) return -2;
         QTest::keyClick(&dialog, Qt::Key_A, Qt::AltModifier);
     } else {
         button->click();
