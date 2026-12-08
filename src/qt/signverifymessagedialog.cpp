@@ -93,8 +93,10 @@ void SignVerifyMessageDialog::on_addressBookButton_SM_clicked()
 {
     if (model && model->getAddressTableModel())
     {
-        model->refresh(/*pk_hash_only=*/true);
+        // Filter the shared address model instead of replacing it, so that
+        // open address book windows and later pickers keep receiving updates.
         AddressBookPage dlg(platformStyle, AddressBookPage::ForSelection, AddressBookPage::ReceivingTab, this);
+        dlg.setPKHashOnly(true);
         dlg.setModel(model->getAddressTableModel());
         if (dlg.exec())
         {

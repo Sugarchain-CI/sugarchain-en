@@ -11,20 +11,27 @@
 #include <qt/guiutil.h>
 #include <qt/platformstyle.h>
 
+#include <addresstype.h>
+#include <key_io.h>
+
 #include <QIcon>
 #include <QMenu>
 #include <QMessageBox>
 #include <QSortFilterProxyModel>
 #include <QRegularExpression>
 
+#include <variant>
+
 class AddressBookSortFilterProxyModel final : public QSortFilterProxyModel
 {
     const QString m_type;
+    const bool m_pk_hash_only;
 
 public:
-    AddressBookSortFilterProxyModel(const QString& type, QObject* parent)
+    AddressBookSortFilterProxyModel(const QString& type, bool pk_hash_only, QObject* parent)
         : QSortFilterProxyModel(parent)
         , m_type(type)
+        , m_pk_hash_only(pk_hash_only)
     {
         setDynamicSortFilter(true);
         setFilterCaseSensitivity(Qt::CaseInsensitive);
@@ -42,6 +49,10 @@ protected:
         }
 
         auto address = model->index(row, AddressTableModel::Address, parent);
+
+        if (m_pk_hash_only && !std::holds_alternative<PKHash>(DecodeDestination(model->data(address).toString().toStdString()))) {
+            return false;
+        }
 
         const auto pattern = filterRegularExpression();
         return (model->data(address).toString().contains(pattern) ||
@@ -123,7 +134,7 @@ void AddressBookPage::setModel(AddressTableModel *_model)
         return;
 
     auto type = tab == ReceivingTab ? AddressTableModel::Receive : AddressTableModel::Send;
-    proxyModel = new AddressBookSortFilterProxyModel(type, this);
+    proxyModel = new AddressBookSortFilterProxyModel(type, m_pk_hash_only, this);
     proxyModel->setSourceModel(_model);
 
     connect(ui->searchLineEdit, &QLineEdit::textChanged, proxyModel, &QSortFilterProxyModel::setFilterWildcard);

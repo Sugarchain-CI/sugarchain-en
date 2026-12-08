@@ -14,6 +14,7 @@
 #include <qt/optionsmodel.h>
 #include <qt/platformstyle.h>
 #include <qt/qvalidatedlineedit.h>
+#include <qt/signverifymessagedialog.h>
 #include <qt/walletmodel.h>
 
 #include <key.h>
@@ -27,6 +28,7 @@
 #include <QApplication>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QTableView>
 #include <QTimer>
 
@@ -208,6 +210,91 @@ void TestAddAddressesToSendBook(interfaces::Node& node)
     QCOMPARE(table_view->model()->rowCount(), 3);
 }
 
+
+/**
+ * Click an address picker button, record how many rows the picker lists and
+ * close it. Return -1 if no picker opened.
+ */
+int OpenAndCountPicker(QPushButton* button)
+{
+    int rows{-1};
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, [&]() {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* picker = qobject_cast<AddressBookPage*>(widget);
+            if (picker && picker->isVisible()) {
+                rows = picker->findChild<QTableView*>("tableView")->model()->rowCount();
+                timer.stop();
+                picker->reject();
+                return;
+            }
+        }
+    });
+    timer.start(20);
+    button->click();
+    timer.stop();
+    return rows;
+}
+
+/**
+ * Test the Sign and Verify message address pickers.
+ *
+ * The Sign picker lists only P2PKH receiving addresses, and opening it keeps
+ * the shared address model, so that address book windows that are already
+ * open still show later changes.
+ */
+void TestSignVerifyAddressPickers(interfaces::Node& node)
+{
+    TestChain100Setup test;
+    auto wallet_loader = interfaces::MakeWalletLoader(*test.m_node.chain, *Assert(test.m_node.args));
+    test.m_node.wallet_loader = wallet_loader.get();
+    node.setContext(&test.m_node);
+    const std::shared_ptr<CWallet> wallet = std::make_shared<CWallet>(node.context()->chain.get(), "", CreateMockableWalletDatabase());
+    wallet->SetWalletFlag(WALLET_FLAG_DESCRIPTORS);
+    {
+        LOCK(wallet->cs_wallet);
+        wallet->SetupDescriptorScriptPubKeyMans();
+        wallet->SetAddressBook(PKHash{GenerateRandomKey().GetPubKey()}, "legacy receive", wallet::AddressPurpose::RECEIVE);
+        wallet->SetAddressBook(WitnessV0KeyHash{GenerateRandomKey().GetPubKey()}, "segwit receive", wallet::AddressPurpose::RECEIVE);
+        wallet->SetAddressBook(WitnessV0KeyHash{GenerateRandomKey().GetPubKey()}, "contact", wallet::AddressPurpose::SEND);
+    }
+
+    std::unique_ptr<const PlatformStyle> platformStyle(PlatformStyle::instantiate("other"));
+    OptionsModel optionsModel(node);
+    bilingual_str error;
+    QVERIFY(optionsModel.Init(error));
+    ClientModel clientModel(node, &optionsModel);
+    WalletContext& context = *node.walletLoader().context();
+    AddWallet(context, wallet);
+    WalletModel walletModel(interfaces::MakeWallet(context, wallet), clientModel, platformStyle.get());
+    RemoveWallet(context, wallet, /* load_on_start= */ std::nullopt);
+    AddressTableModel* const shared_model{walletModel.getAddressTableModel()};
+
+    // A persistent "Sending addresses" window.
+    AddressBookPage sending{platformStyle.get(), AddressBookPage::ForEditing, AddressBookPage::SendingTab};
+    sending.setModel(shared_model);
+    QTableView* sending_view{sending.findChild<QTableView*>("tableView")};
+    QCOMPARE(sending_view->model()->rowCount(), 1);
+
+    SignVerifyMessageDialog dialog{platformStyle.get(), nullptr};
+    dialog.setModel(&walletModel);
+    auto* picker_sm{dialog.findChild<QPushButton*>("addressBookButton_SM")};
+    auto* picker_vm{dialog.findChild<QPushButton*>("addressBookButton_VM")};
+
+    // The Sign picker lists the P2PKH receiving address only.
+    QCOMPARE(OpenAndCountPicker(picker_sm), 1);
+    QCOMPARE(walletModel.getAddressTableModel(), shared_model);
+
+    // A contact added afterwards reaches the window that was already open
+    // and the Verify picker.
+    EditAddressDialog edit_dialog(EditAddressDialog::NewSendingAddress);
+    edit_dialog.setModel(walletModel.getAddressTableModel());
+    const QString new_contact{QString::fromStdString(EncodeDestination(WitnessV0KeyHash{GenerateRandomKey().GetPubKey()}))};
+    EditAddressAndSubmit(&edit_dialog, "new contact", new_contact, "");
+    QCOMPARE(sending_view->model()->rowCount(), 2);
+    QCOMPARE(OpenAndCountPicker(picker_vm), 2);
+}
+
 } // namespace
 
 void AddressBookTests::addressBookTests()
@@ -224,4 +311,5 @@ void AddressBookTests::addressBookTests()
     }
 #endif
     TestAddAddressesToSendBook(m_node);
+    TestSignVerifyAddressPickers(m_node);
 }

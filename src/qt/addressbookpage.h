@@ -41,6 +41,8 @@ public:
     explicit AddressBookPage(const PlatformStyle *platformStyle, Mode mode, Tabs tab, QWidget *parent = nullptr);
     ~AddressBookPage();
 
+    /** List only P2PKH addresses, which can sign messages. Call before setModel(). */
+    void setPKHashOnly(bool pk_hash_only) { m_pk_hash_only = pk_hash_only; }
     void setModel(AddressTableModel *model);
     const QString &getReturnValue() const { return returnValue; }
 
@@ -52,6 +54,7 @@ private:
     AddressTableModel* model{nullptr};
     Mode mode;
     Tabs tab;
+    bool m_pk_hash_only{false};
     QString returnValue;
     AddressBookSortFilterProxyModel *proxyModel;
     QMenu *contextMenu;
