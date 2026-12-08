@@ -6,6 +6,7 @@
 #include <kernel/chainparams.h>
 #include <pow.h>
 #include <streams.h>
+#include <util/fs.h>
 #include <util/translation.h>
 
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
-#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iomanip>
@@ -51,10 +51,10 @@ struct Fixture {
     std::deque<CBlockIndex> indexes;
 };
 
-Fixture Load(const std::filesystem::path& path, unsigned first_height,
+Fixture Load(const fs::path& path, unsigned first_height,
              size_t context, const CChainParams& chain)
 {
-    const auto bytes{std::filesystem::file_size(path)};
+    const auto bytes{fs::file_size(path)};
     if (bytes % HEADER_BYTES || bytes / HEADER_BYTES > MAX_HEADERS || bytes / HEADER_BYTES <= context) {
         throw std::runtime_error("Input must contain complete headers, context and at least one measured header");
     }
@@ -62,7 +62,7 @@ Fixture Load(const std::filesystem::path& path, unsigned first_height,
     if (first_height > static_cast<unsigned>(std::numeric_limits<int>::max()) - (count - 1)) {
         throw std::runtime_error("Header heights exceed the block-index range");
     }
-    std::ifstream input{path, std::ios::binary};
+    std::ifstream input{path.std_path(), std::ios::binary};
     if (!input) throw std::runtime_error("Cannot open header fixture");
     Fixture fixture;
     fixture.headers.resize(count);
@@ -86,7 +86,7 @@ Fixture Load(const std::filesystem::path& path, unsigned first_height,
         index.nHeight = static_cast<int>(first_height + i);
         index.phashBlock = &fixture.hashes[i];
     }
-    if (input.peek() != std::char_traits<char>::eof() || std::filesystem::file_size(path) != bytes) {
+    if (input.peek() != std::char_traits<char>::eof() || fs::file_size(path) != bytes) {
         throw std::runtime_error("Header fixture changed while loading");
     }
     // Only measured headers have the complete lower-endpoint MTP context.
@@ -145,7 +145,7 @@ int main(int argc, char** argv)
         const unsigned batch{argc > 5 ? Number(argv[5], 1, 2000) : 2000};
         const unsigned pow_workers{argc > 6 ? Number(argv[6], 0, MAX_HEADER_POW_WORKERS) : 0};
         const auto chain{CChainParams::Main()};
-        const Fixture fixture{Load(argv[1], first_height, context, *chain)};
+        const Fixture fixture{Load(fs::PathFromString(argv[1]), first_height, context, *chain)};
         if (pow_workers) {
             InitYespowerVerificationCache(DEFAULT_YESPOWER_CACHE_BYTES);
             HeaderPoWVerifier verifier{static_cast<int>(pow_workers)};

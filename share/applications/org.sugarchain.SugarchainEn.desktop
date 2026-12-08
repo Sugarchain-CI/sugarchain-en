@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Sugarchain En
+Name=Sugarchain
 GenericName=Cryptocurrency wallet
 Comment=Send, receive and validate Sugarchain transactions
 Exec=sugarchain-qt %u

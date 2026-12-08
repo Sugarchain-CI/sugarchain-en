@@ -501,6 +501,13 @@ void SendCoinsDialog::sendButtonClicked([[maybe_unused]] bool checked)
     if (retval == QMessageBox::Save) {
         // "Create Unsigned" clicked
         CMutableTransaction mtx = CMutableTransaction{*(m_current_transaction->getWtx())};
+        // A wallet with private keys has already signed the prepared
+        // transaction. The PSBT global transaction must not carry signatures
+        // (BIP 174), so remove them before filling the PSBT without signing.
+        for (CTxIn& txin : mtx.vin) {
+            txin.scriptSig.clear();
+            txin.scriptWitness.SetNull();
+        }
         PartiallySignedTransaction psbtx(mtx);
         bool complete = false;
         // Fill without signing

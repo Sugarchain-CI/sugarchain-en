@@ -77,6 +77,14 @@ namespace GUIUtil
      */
     void AddButtonShortcut(QAbstractButton* button, const QKeySequence& shortcut);
 
+    /**
+     * Return text without its mnemonic when the mnemonic is the same key as
+     * shortcut. Two controls with the same key make the shortcut ambiguous,
+     * and Qt then activates neither of them. A "(&X)" mnemonic suffix, as used
+     * by some translations, is removed together with its leading spaces.
+     */
+    QString RemoveConflictingMnemonic(const QString& text, const QKeySequence& shortcut);
+
     // Parse "sugarchain:" URI into recipient object, return true on successful parsing
     bool parseBitcoinURI(const QUrl &uri, SendCoinsRecipient *out);
     bool parseBitcoinURI(QString uri, SendCoinsRecipient *out);

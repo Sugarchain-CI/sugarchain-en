@@ -11,9 +11,11 @@
 #include <qt/addressbookpage.h>
 #include <qt/clientmodel.h>
 #include <qt/editaddressdialog.h>
+#include <qt/guiutil.h>
 #include <qt/optionsmodel.h>
 #include <qt/platformstyle.h>
 #include <qt/qvalidatedlineedit.h>
+#include <qt/signverifymessagedialog.h>
 #include <qt/walletmodel.h>
 
 #include <key.h>
@@ -25,9 +27,12 @@
 #include <chrono>
 
 #include <QApplication>
+#include <QKeySequence>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QTableView>
+#include <QTest>
 #include <QTimer>
 
 using wallet::AddWallet;
@@ -208,6 +213,132 @@ void TestAddAddressesToSendBook(interfaces::Node& node)
     QCOMPARE(table_view->model()->rowCount(), 3);
 }
 
+
+/**
+ * Open an address picker with Alt+A or a click, record how many rows it
+ * lists, and close it. Return -1 if no picker opened and -2 if the dialog
+ * could not be activated for the shortcut.
+ */
+int OpenAndCountPicker(SignVerifyMessageDialog& dialog, QPushButton* button, bool use_shortcut)
+{
+    int rows{-1};
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, [&]() {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* picker = qobject_cast<AddressBookPage*>(widget);
+            if (picker && picker->isVisible()) {
+                rows = picker->findChild<QTableView*>("tableView")->model()->rowCount();
+                timer.stop();
+                picker->reject();
+                return;
+            }
+        }
+    });
+    timer.start(20);
+    if (use_shortcut) {
+        // Closing a modal picker does not reactivate the dialog on every
+        // platform plugin, and window shortcuts need an active window.
+        dialog.activateWindow();
+        if (!QTest::qWaitForWindowActive(&dialog)) return -2;
+        QTest::keyClick(&dialog, Qt::Key_A, Qt::AltModifier);
+    } else {
+        button->click();
+    }
+    // A shortcut clicks the button after a short animation.
+    for (int i = 0; i < 50 && rows < 0; ++i) QTest::qWait(20);
+    timer.stop();
+    return rows;
+}
+
+/**
+ * Test the Sign and Verify message address pickers.
+ *
+ *   - Alt+A is not shared with a mnemonic of the Clear All buttons, so it
+ *     opens the pickers.
+ *   - The Sign picker lists only P2PKH receiving addresses, and opening it
+ *     keeps the shared address model, so that address book windows that are
+ *     already open still show later changes.
+ */
+void TestSignVerifyAddressPickers(interfaces::Node& node)
+{
+    const QKeySequence alt_a{Qt::ALT | Qt::Key_A};
+#ifdef Q_OS_MACOS
+    // Qt does not register mnemonics on macOS, so no label conflicts with
+    // Alt+A there and the label is kept as it is.
+    QVERIFY(QKeySequence::mnemonic("Clear &All").isEmpty());
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &All", alt_a), QString{"Clear &All"});
+#else
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &All", alt_a), QString{"Clear All"});
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &all", alt_a), QString{"Clear all"});
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic(QString::fromUtf8("모두 지우기(&A)"), alt_a), QString::fromUtf8("모두 지우기"));
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear (&A)", alt_a), QString{"Clear"});
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("R&&D &All", alt_a), QString{"R&&D All"});
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic(QString::fromUtf8("Alles &Zurücksetzen"), alt_a), QString::fromUtf8("Alles &Zurücksetzen"));
+#endif
+    QCOMPARE(GUIUtil::RemoveConflictingMnemonic("Clear &All", QKeySequence{Qt::ALT | Qt::Key_L}), QString{"Clear &All"});
+
+    TestChain100Setup test;
+    auto wallet_loader = interfaces::MakeWalletLoader(*test.m_node.chain, *Assert(test.m_node.args));
+    test.m_node.wallet_loader = wallet_loader.get();
+    node.setContext(&test.m_node);
+    const std::shared_ptr<CWallet> wallet = std::make_shared<CWallet>(node.context()->chain.get(), "", CreateMockableWalletDatabase());
+    wallet->SetWalletFlag(WALLET_FLAG_DESCRIPTORS);
+    {
+        LOCK(wallet->cs_wallet);
+        wallet->SetupDescriptorScriptPubKeyMans();
+        wallet->SetAddressBook(PKHash{GenerateRandomKey().GetPubKey()}, "legacy receive", wallet::AddressPurpose::RECEIVE);
+        wallet->SetAddressBook(WitnessV0KeyHash{GenerateRandomKey().GetPubKey()}, "segwit receive", wallet::AddressPurpose::RECEIVE);
+        wallet->SetAddressBook(WitnessV0KeyHash{GenerateRandomKey().GetPubKey()}, "contact", wallet::AddressPurpose::SEND);
+    }
+
+    std::unique_ptr<const PlatformStyle> platformStyle(PlatformStyle::instantiate("other"));
+    OptionsModel optionsModel(node);
+    bilingual_str error;
+    QVERIFY(optionsModel.Init(error));
+    ClientModel clientModel(node, &optionsModel);
+    WalletContext& context = *node.walletLoader().context();
+    AddWallet(context, wallet);
+    WalletModel walletModel(interfaces::MakeWallet(context, wallet), clientModel, platformStyle.get());
+    RemoveWallet(context, wallet, /* load_on_start= */ std::nullopt);
+    AddressTableModel* const shared_model{walletModel.getAddressTableModel()};
+
+    // A persistent "Sending addresses" window.
+    AddressBookPage sending{platformStyle.get(), AddressBookPage::ForEditing, AddressBookPage::SendingTab};
+    sending.setModel(shared_model);
+    QTableView* sending_view{sending.findChild<QTableView*>("tableView")};
+    QCOMPARE(sending_view->model()->rowCount(), 1);
+
+    SignVerifyMessageDialog dialog{platformStyle.get(), nullptr};
+    dialog.setModel(&walletModel);
+    auto* picker_sm{dialog.findChild<QPushButton*>("addressBookButton_SM")};
+    auto* picker_vm{dialog.findChild<QPushButton*>("addressBookButton_VM")};
+    QCOMPARE(picker_sm->shortcut(), alt_a);
+    QCOMPARE(picker_vm->shortcut(), alt_a);
+    QVERIFY(QKeySequence::mnemonic(dialog.findChild<QPushButton*>("clearButton_SM")->text()) != alt_a);
+    QVERIFY(QKeySequence::mnemonic(dialog.findChild<QPushButton*>("clearButton_VM")->text()) != alt_a);
+
+    // The Sign picker lists the P2PKH receiving address only.
+    QCOMPARE(OpenAndCountPicker(dialog, picker_sm, /*use_shortcut=*/false), 1);
+    QCOMPARE(walletModel.getAddressTableModel(), shared_model);
+
+    // A contact added afterwards reaches the window that was already open
+    // and the Verify picker.
+    EditAddressDialog edit_dialog(EditAddressDialog::NewSendingAddress);
+    edit_dialog.setModel(walletModel.getAddressTableModel());
+    const QString new_contact{QString::fromStdString(EncodeDestination(WitnessV0KeyHash{GenerateRandomKey().GetPubKey()}))};
+    EditAddressAndSubmit(&edit_dialog, "new contact", new_contact, "");
+    QCOMPARE(sending_view->model()->rowCount(), 2);
+    QCOMPARE(OpenAndCountPicker(dialog, picker_vm, /*use_shortcut=*/false), 2);
+
+    // Alt+A opens the picker of the current tab.
+    dialog.show();
+    dialog.showTab_SM(true);
+    QCOMPARE(OpenAndCountPicker(dialog, picker_sm, /*use_shortcut=*/true), 1);
+    dialog.showTab_VM(true);
+    QCOMPARE(OpenAndCountPicker(dialog, picker_vm, /*use_shortcut=*/true), 2);
+    dialog.hide();
+}
+
 } // namespace
 
 void AddressBookTests::addressBookTests()
@@ -224,4 +355,5 @@ void AddressBookTests::addressBookTests()
     }
 #endif
     TestAddAddressesToSendBook(m_node);
+    TestSignVerifyAddressPickers(m_node);
 }
