@@ -292,6 +292,7 @@ BASE_SCRIPTS = [
     'p2p_initial_headers_sync.py',
     'p2p_sugarchain_header_pow.py',
     'p2p_shared_ibd.py',
+    'p2p_headers_redownload_ahead.py',
     'p2p_low_work_headers_sync.py',
     'feature_nulldummy.py',
     'mempool_accept.py',

@@ -35,3 +35,5 @@ The Testnet7 default minimum chain work remains zero. A diagnostic requiring gen
 For isolated correctness tests, `-regtest -test=sharedibd` opts into the shared policies on every platform, including hosts where production platform gates are normally inactive. Regtest's SHA256d proof algorithm, genesis and consensus rules are retained. Its normal behavior is unchanged without this option; `-test` options remain rejected outside Regtest. This mode covers control flow and cannot measure Yespower verification throughput.
 
 Disk I/O optimizations and common Yespower verification caches are separate from these network eligibility policies. This change does not enable the inherited Bitcoin Signet or Testnet4 modes.
+
+The second pass of an initial header synchronization has up to eight header requests on their way, on all platforms. It receives the messages of the first pass again, so it knows where each of them starts. A response that ends elsewhere ends the synchronization and the connection.
