@@ -928,6 +928,9 @@ presync bypass or peer-state reset is added on that hypothesis.
 
 ### Delivery-aware opt-in request budget
 
+Since 2026-12-29 the limit follows the arrival times of the blocks instead of this estimate. See
+[ibd-download-window.md](ibd-download-window.md#peers-of-very-different-speed).
+
 For `-maxibdblocksinflight` above 16, preserve the configured initial budget,
 then estimate delivery intervals from requested, non-mutated full blocks.
 An integer EWMA covers measured first-response latency plus 250ms of service
