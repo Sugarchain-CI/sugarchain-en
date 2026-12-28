@@ -11,6 +11,7 @@
 #include <util/threadnames.h>
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -141,8 +142,8 @@ public:
     //! Mutex to ensure only one concurrent CCheckQueueControl
     Mutex m_control_mutex;
 
-    //! Create a new check queue
-    explicit CCheckQueue(unsigned int batch_size, int worker_threads_num, std::string worker_name = "scriptch")
+    //! Create a new check queue. Each worker thread calls worker_init with its index once, before any check.
+    explicit CCheckQueue(unsigned int batch_size, int worker_threads_num, std::string worker_name = "scriptch", std::function<void(int)> worker_init = {})
         : nBatchSize(batch_size)
     {
         if (worker_name == "scriptch") {
@@ -152,8 +153,9 @@ public:
         }
         m_worker_threads.reserve(worker_threads_num);
         for (int n = 0; n < worker_threads_num; ++n) {
-            m_worker_threads.emplace_back([this, n, worker_name]() {
+            m_worker_threads.emplace_back([this, n, worker_name, worker_init]() {
                 util::ThreadRename(strprintf("%s.%i", worker_name, n));
+                if (worker_init) worker_init(n);
                 Loop(false /* worker thread */);
             });
         }

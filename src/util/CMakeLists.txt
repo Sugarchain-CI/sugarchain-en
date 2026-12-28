@@ -27,6 +27,7 @@ add_library(bitcoin_util STATIC EXCLUDE_FROM_ALL
   thread.cpp
   threadinterrupt.cpp
   threadnames.cpp
+  threadplacement.cpp
   time.cpp
   tokenpipe.cpp
   ../logging.cpp

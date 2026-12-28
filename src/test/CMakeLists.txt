@@ -133,6 +133,7 @@ add_executable(test_bitcoin
   util_string_tests.cpp
   util_tests.cpp
   util_threadnames_tests.cpp
+  util_threadplacement_tests.cpp
   util_trace_tests.cpp
   validation_block_tests.cpp
   validation_chainstate_tests.cpp

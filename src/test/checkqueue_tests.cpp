@@ -12,6 +12,7 @@
 
 #include <boost/test/unit_test.hpp>
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -315,6 +316,32 @@ BOOST_AUTO_TEST_CASE(test_CheckQueue_Memory)
         }
         BOOST_REQUIRE_EQUAL(MemoryCheck::fake_allocated_memory, 0U);
     }
+}
+
+/** Test that every worker thread runs its initializer once, before it takes checks */
+BOOST_AUTO_TEST_CASE(test_CheckQueue_Worker_Init)
+{
+    std::array<std::atomic<int>, SCRIPT_CHECK_THREADS> started{};
+    std::atomic<bool> valid_index{true};
+    const std::thread::id caller{std::this_thread::get_id()};
+    std::atomic<bool> on_worker_thread{true};
+    {
+        CCheckQueue<FakeCheckCheckCompletion> queue{1, SCRIPT_CHECK_THREADS, "init", [&](int i) {
+            if (i < 0 || i >= SCRIPT_CHECK_THREADS) valid_index = false;
+            else ++started[i];
+            if (std::this_thread::get_id() == caller) on_worker_thread = false;
+        }};
+        FakeCheckCheckCompletion::n_calls = 0;
+        for (int round{0}; round < 10; ++round) {
+            CCheckQueueControl<FakeCheckCheckCompletion> control(queue);
+            control.Add(std::vector<FakeCheckCheckCompletion>(20));
+            BOOST_REQUIRE(!control.Complete().has_value());
+        }
+        BOOST_CHECK_EQUAL(FakeCheckCheckCompletion::n_calls, 200U);
+    } // The destructor joins all workers.
+    BOOST_CHECK(valid_index);
+    BOOST_CHECK(on_worker_thread);
+    for (const auto& count : started) BOOST_CHECK_EQUAL(count.load(), 1);
 }
 
 // Test that a new verification cannot occur until all checks

@@ -514,15 +514,40 @@ std::string CBlockFileInfo::ToString() const
 
 namespace node {
 
-#if defined(WIN32) || defined(__APPLE__)
-namespace {
-bool CachedBlockFileMatchesPath(std::FILE* file, const fs::path& path)
-{
 #ifdef WIN32
+namespace {
+HANDLE BlockFileHandle(std::FILE* file)
+{
     const int descriptor{::_fileno(file)};
-    const HANDLE cached{descriptor >= 0 ? reinterpret_cast<HANDLE>(::_get_osfhandle(descriptor)) : INVALID_HANDLE_VALUE};
+    return descriptor >= 0 ? reinterpret_cast<HANDLE>(::_get_osfhandle(descriptor)) : INVALID_HANDLE_VALUE;
+}
+
+/** Name of the directory entry that an open file was opened through. Empty if that entry is gone or unknown. */
+std::wstring OpenBlockFileName(std::FILE* file)
+{
+    const HANDLE handle{BlockFileHandle(file)};
+    if (handle == INVALID_HANDLE_VALUE) return {};
+    FILE_STANDARD_INFO standard{};
+    if (!::GetFileInformationByHandleEx(handle, FileStandardInfo, &standard, sizeof(standard)) || standard.DeletePending) return {};
+    alignas(FILE_NAME_INFO) std::array<std::byte, sizeof(FILE_NAME_INFO) + 1024 * sizeof(wchar_t)> buffer;
+    if (!::GetFileInformationByHandleEx(handle, FileNameInfo, buffer.data(), static_cast<DWORD>(buffer.size()))) return {};
+    const auto* name{reinterpret_cast<const FILE_NAME_INFO*>(buffer.data())};
+    return {name->FileName, name->FileNameLength / sizeof(wchar_t)};
+}
+
+/**
+ * Whether a cached handle still belongs to the path of its block file.
+ *
+ * Opening the path to compare both files takes several times as long as reading
+ * or writing a small record. The handle itself knows whether the entry it was
+ * opened through was renamed or removed, so only compare the files after that.
+ */
+bool CachedBlockFileMatchesPath(std::FILE* file, const std::wstring& opened_name, const FlatFileSeq& sequence, const FlatFilePos& pos)
+{
+    if (!opened_name.empty() && OpenBlockFileName(file) == opened_name) return true;
+    const HANDLE cached{BlockFileHandle(file)};
     if (cached == INVALID_HANDLE_VALUE) return false;
-    const HANDLE current{::CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+    const HANDLE current{::CreateFileW(sequence.FileName(pos).c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
     if (current == INVALID_HANDLE_VALUE) return false;
     FILE_ID_INFO cached_id{}, current_id{};
@@ -531,11 +556,15 @@ bool CachedBlockFileMatchesPath(std::FILE* file, const fs::path& path)
     ::CloseHandle(current);
     return success && cached_id.VolumeSerialNumber == current_id.VolumeSerialNumber &&
         std::memcmp(cached_id.FileId.Identifier, current_id.FileId.Identifier, sizeof(cached_id.FileId.Identifier)) == 0;
-#else
+}
+} // namespace
+#elif defined(__APPLE__)
+namespace {
+bool CachedBlockFileMatchesPath(std::FILE* file, const fs::path& path)
+{
     struct stat cached{}, current{};
     return ::fstat(::fileno(file), &cached) == 0 && ::stat(path.c_str(), &current) == 0 &&
         cached.st_dev == current.st_dev && cached.st_ino == current.st_ino;
-#endif
 }
 } // namespace
 #endif
@@ -1453,7 +1482,11 @@ AutoFile BlockManager::WriteFileCache::Open(const FlatFileSeq& sequence, const F
         return AutoFile{nullptr};
     }
 #endif
+#ifdef WIN32
+    if (m_file && pos.nFile == m_file_num && !CachedBlockFileMatchesPath(m_file, m_file_name, sequence, pos)) {
+#else
     if (m_file && pos.nFile == m_file_num && !CachedBlockFileMatchesPath(m_file, sequence.FileName(pos))) {
+#endif
         if (!Close()) return AutoFile{nullptr};
     }
     if (m_file && pos.nFile == m_file_num) {
@@ -1491,10 +1524,15 @@ AutoFile BlockManager::WriteFileCache::Open(const FlatFileSeq& sequence, const F
     auto* opened{sequence.Open(pos, /*read_only=*/false, {m_stdio_buffer.get(), MAX_PENDING_BYTES})};
     if (!opened) RecordError();
     return AutoFile{opened, obfuscation};
-#elif defined(WIN32) && (defined(__x86_64__) || defined(_M_X64))
+#elif defined(WIN32)
     auto* opened{sequence.Open(pos)};
     if (!opened) return AutoFile{nullptr};
+    m_file_name = OpenBlockFileName(opened);
+#if defined(__x86_64__) || defined(_M_X64)
     return AutoFile{opened, obfuscation, pos.nPos};
+#else
+    return AutoFile{opened, obfuscation};
+#endif
 #else
     return AutoFile{sequence.Open(pos), obfuscation};
 #endif
@@ -1917,7 +1955,7 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlock(const FlatFilePos& p
 #if defined(WIN32) && (defined(__x86_64__) || defined(_M_X64))
     LOCK(cs_LastBlockFile);
     if (m_block_read_stream && m_block_read_stream_num == pos.nFile &&
-        !CachedBlockFileMatchesPath(m_block_read_stream.get(), m_block_file_seq.FileName(pos))) CloseBlockReadStream();
+        !CachedBlockFileMatchesPath(m_block_read_stream.get(), m_block_read_stream_name, m_block_file_seq, pos)) CloseBlockReadStream();
     if (!m_block_read_stream || m_block_read_stream_num != pos.nFile) {
         CloseBlockReadStream();
         m_block_read_stream.reset(m_block_file_seq.Open({pos.nFile, 0}, /*read_only=*/true));
@@ -1925,6 +1963,7 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlock(const FlatFilePos& p
             LogError("OpenBlockFile failed for %s while reading raw block", pos.ToString());
             return util::Unexpected{ReadRawError::IO};
         }
+        m_block_read_stream_name = OpenBlockFileName(m_block_read_stream.get());
         m_block_read_stream_num = pos.nFile;
     }
     try {

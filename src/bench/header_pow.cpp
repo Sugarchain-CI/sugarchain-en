@@ -77,7 +77,12 @@ int main(int argc, char** argv)
             history.back().nHeight = previous->nHeight + 1;
             previous_hash = header.GetHash();
         }
+        // Measure the verifier that network header synchronization uses.
+#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
+        HeaderPoWVerifier verifier{int(workers), /*network=*/true};
+#else
         HeaderPoWVerifier verifier{int(workers)};
+#endif
         std::cout << "workers,pass,headers,seconds,headers_per_second,yespower_calls\n";
         for (const auto* pass : {"cold", "repeat"}) {
 #ifdef ENABLE_YESPOWER_BENCH_WRAP
@@ -85,7 +90,7 @@ int main(int argc, char** argv)
 #endif
             const auto start{std::chrono::steady_clock::now()};
             for (size_t pos{0}; pos < headers.size(); pos += 2000) {
-                if (!verifier.Check(std::span{headers}.subspan(pos, std::min(size_t{2000}, headers.size() - pos)), params)) {
+                if (!verifier.Check(std::span{headers}.subspan(pos, std::min(size_t{2000}, headers.size() - pos)), params, /*established_presync=*/true)) {
                     throw std::runtime_error("Invalid proof of work");
                 }
             }

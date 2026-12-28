@@ -254,6 +254,10 @@ private:
 #if defined(__APPLE__) || (defined(WIN32) && (defined(__x86_64__) || defined(_M_X64)))
         std::optional<int64_t> m_file_pos;
 #endif
+#ifdef WIN32
+        //! Directory entry that m_file was opened through.
+        std::wstring m_file_name;
+#endif
 #if defined(__APPLE__) && defined(__x86_64__)
         friend struct BlockManagerTestAccess;
         static constexpr size_t MAX_PENDING_BYTES{64 * 1024};
@@ -293,6 +297,8 @@ private:
     // writes, truncation, and pruning.
     mutable std::unique_ptr<std::FILE, decltype(&std::fclose)> m_block_read_stream GUARDED_BY(cs_LastBlockFile){nullptr, std::fclose};
     mutable int m_block_read_stream_num GUARDED_BY(cs_LastBlockFile){-1};
+    // Directory entry that the stream was opened through.
+    mutable std::wstring m_block_read_stream_name GUARDED_BY(cs_LastBlockFile);
     // The requested position and the kernel cursor differ after read-ahead.
     mutable int64_t m_block_read_stream_offset GUARDED_BY(cs_LastBlockFile){0};
     mutable int64_t m_block_read_handle_offset GUARDED_BY(cs_LastBlockFile){0};

@@ -20,7 +20,8 @@
 #include <uint256.h>
 #include <util/check.h>
 #include <util/hasher.h>
-#if defined(__APPLE__) && defined(__aarch64__)
+#include <util/threadplacement.h>
+#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
 #include <util/ordered_check_window.h>
 #include <util/threadnames.h>
 #endif
@@ -28,6 +29,7 @@
 #include <array>
 #include <mutex>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <shared_mutex>
 #include <stdexcept>
@@ -633,7 +635,7 @@ void CacheVerifiedBlockIndexProof(const CBlockIndex& index, const Consensus::Par
 struct HeaderPoWVerifier::Impl {
     const int workers;
     std::mutex caller_mutex;
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
     using NetworkWindow = util::OrderedCheckWindow<HeaderPoWCheck, MAX_HEADER_POW_WORKERS>;
     std::unique_ptr<CCheckQueue<HeaderPoWCheck>> queue;
     std::unique_ptr<NetworkWindow> network_window;
@@ -642,24 +644,33 @@ struct HeaderPoWVerifier::Impl {
         : workers{std::clamp(count, 1, MAX_HEADER_POW_WORKERS)}
     {
         if (network) {
-            network_window = std::make_unique<NetworkWindow>(size_t(workers), [](size_t i) {
+            network_window = std::make_unique<NetworkWindow>(size_t(workers), [place = PlaceWorker()](size_t i) {
                 util::ThreadRename(strprintf("powch.%u", i));
+                place(static_cast<int>(i));
             });
         } else {
-            queue = std::make_unique<CCheckQueue<HeaderPoWCheck>>(1, workers - 1, "powch");
+            queue = std::make_unique<CCheckQueue<HeaderPoWCheck>>(1, workers - 1, "powch", PlaceWorker());
         }
     }
 #else
     CCheckQueue<HeaderPoWCheck> queue;
     explicit Impl(int count)
-        : workers{std::clamp(count, 1, MAX_HEADER_POW_WORKERS)}, queue{1, workers - 1, "powch"} {}
+        : workers{std::clamp(count, 1, MAX_HEADER_POW_WORKERS)}, queue{1, workers - 1, "powch", PlaceWorker()} {}
 #endif
+
+    // Every proof works through 8 MiB of scratch memory, so a few of them fill
+    // a cache. The caller takes part in the checks and has the first slot.
+    std::function<void(int)> PlaceWorker() const
+    {
+        return [team_size = size_t(workers)](int worker) { util::PreferCacheGroup(size_t(worker) + 1, team_size); };
+    }
+    util::ScopedCacheGroup PlaceCaller() const { return {0, size_t(workers)}; }
 
     // Share queue execution without merging Check() and CheckEach() header/cache
     // policies. Worker exceptions reach the caller; validation failure returns false.
     bool RunBatch(std::vector<HeaderPoWCheck>&& batch)
     {
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
         if (network_window) {
             // Use FIFO checks within the existing finite cohort outside
             // established PRESYNC. Reuse the same worker threads.
@@ -685,7 +696,7 @@ struct HeaderPoWVerifier::Impl {
 
 HeaderPoWVerifier::HeaderPoWVerifier(int workers)
     : m_impl{workers > 1 ? std::make_unique<Impl>(workers) : nullptr} {}
-#if defined(__APPLE__) && defined(__aarch64__)
+#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
 HeaderPoWVerifier::HeaderPoWVerifier(int workers, bool network)
     : m_impl{workers > 1 ? std::make_unique<Impl>(workers, network) : nullptr} {}
 #endif
@@ -701,6 +712,7 @@ bool HeaderPoWVerifier::CheckEach(std::span<const CBlockHeader> headers, const C
         return std::ranges::all_of(headers, [&](const auto& header) { return CheckBlockProofOfWork(header, params, cache_result); });
     }
     std::unique_lock call_lock{m_impl->caller_mutex};
+    const auto placement{m_impl->PlaceCaller()};
     // Keep workers fed across variable proof durations, with bounded queue
     // storage. Startup callers supplying one worker-sized group are unchanged.
     const size_t queue_batch_size{size_t(m_impl->workers) * 64};
@@ -755,7 +767,8 @@ bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Conse
         cache.InsertBatch(entry);
         return true;
     }
-#if defined(__APPLE__) && defined(__aarch64__)
+    const auto placement{m_impl->PlaceCaller()};
+#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
     if (established_presync && m_impl->network_window) {
         // Enumerate cold work in order, as in the fixed path below. At most
         // eight unresolved proofs are admitted beyond the verified prefix.

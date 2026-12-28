@@ -73,6 +73,7 @@ add_library(bitcoinkernel
   ../util/signalinterrupt.cpp
   ../util/syserror.cpp
   ../util/threadnames.cpp
+  ../util/threadplacement.cpp
   ../util/time.cpp
   ../util/tokenpipe.cpp
   ../validation.cpp
