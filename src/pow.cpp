@@ -282,6 +282,12 @@ public:
         return true;
     }
 
+    bool ContainsBatch(const uint256& entry)
+    {
+        std::shared_lock lock{m_mutex};
+        return m_batches && m_batches->contains(entry, false);
+    }
+
     void InsertBatch(const uint256& entry)
     {
         std::unique_lock lock{m_mutex};
@@ -722,7 +728,7 @@ bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Conse
 }
 
 bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Consensus::Params& params,
-                              [[maybe_unused]] bool established_presync, const std::function<void()>& after_first_proof)
+                              bool established_presync, const std::function<void()>& after_first_proof)
 {
     if (!params.fYespowerSugar || EnableFuzzDeterminism()) {
         // Regtest can exercise the same lead request without changing its proof algorithm.
@@ -736,10 +742,20 @@ bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Conse
     std::unique_lock<std::mutex> call_lock;
     if (m_impl) call_lock = std::unique_lock{m_impl->caller_mutex};
     if (headers.empty()) return true;
+    auto& cache{VerificationCache()};
+    if (established_presync) {
+        // Many peers repeat the same headers in this phase, and none of them are stored now.
+        // Do not refill the cache with their individual evidence. It would push out the evidence
+        // of headers that a peer has already sent for storage, and AcceptBlockHeader() would
+        // have to calculate those proofs again, one after the other.
+        for (const auto& header : headers) {
+            if (!DeriveTarget(header.nBits, params.powLimit)) return false;
+        }
+        if (cache.ContainsBatch(cache.BatchEntry(headers))) return true;
+    }
     // An invalid first header must not cause speculative work for the message.
     if (!CheckBlockProofOfWork(headers.front(), params)) return false;
     if (headers.size() == 1) return true;
-    auto& cache{VerificationCache()};
     bool all_cached{true};
     for (const auto& header : headers) {
         if (!DeriveTarget(header.nBits, params.powLimit)) return false;

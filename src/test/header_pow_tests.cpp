@@ -1438,6 +1438,31 @@ BOOST_AUTO_TEST_CASE(batch_evidence_is_safe_during_concurrent_cache_resets)
 #endif
 }
 
+// Other peers repeat known headers in PRESYNC while one peer already sends headers for storage.
+BOOST_AUTO_TEST_CASE(repeated_presync_messages_keep_evidence_of_stored_headers)
+{
+    CacheBudget budget{16 << 10}; // Room for 448 headers and 64 messages.
+    DataStream stream{test::data::sugarchain_headers};
+    std::vector<CBlockHeader> headers(1000);
+    for (auto& header : headers) stream >> header;
+    HeaderPoWVerifier verifier{8};
+    const auto& consensus{main->GetConsensus()};
+    const auto presync = [&] {
+        for (size_t offset{0}; offset < 800; offset += 50) {
+            BOOST_REQUIRE(verifier.Check(std::span{headers}.subspan(offset, 50), consensus, /*established_presync=*/true));
+        }
+    };
+    presync();
+    const auto stored{std::span{headers}.subspan(800)};
+    BOOST_REQUIRE(verifier.Check(stored, consensus));
+    Observation observation;
+    presync();
+    BOOST_CHECK(std::ranges::all_of(stored, [&](const auto& header) { return CheckBlockProofOfWork(header, consensus); }));
+#ifdef ENABLE_YESPOWER_TEST_WRAP
+    BOOST_CHECK_LE(calls.load(), 5U); // A nearly full table can lose single entries by chance.
+#endif
+}
+
 BOOST_AUTO_TEST_CASE(mainnet_batch_evidence_after_individual_cache_pressure)
 {
     CacheBudget budget{128 << 10};

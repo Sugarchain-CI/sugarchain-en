@@ -115,7 +115,8 @@ public:
     HeaderPoWVerifier(const HeaderPoWVerifier&) = delete;
     HeaderPoWVerifier& operator=(const HeaderPoWVerifier&) = delete;
     bool Check(std::span<const CBlockHeader> headers, const Consensus::Params& params);
-    /** Invoke after_first_proof on the caller thread before checking uncached remainder work. */
+    /** Invoke after_first_proof on the caller thread before checking uncached remainder work.
+     *  With established_presync, a repeated message leaves no evidence for its single headers. */
     bool Check(std::span<const CBlockHeader> headers, const Consensus::Params& params,
                bool established_presync, const std::function<void()>& after_first_proof = {});
     /** Check every header once, including on warm-cache hits; used for startup block-index validation. */

@@ -104,6 +104,9 @@ static constexpr bool NATIVE_IBD_PRESYNC{false};
 #endif
 /** How long to wait for a peer to respond to a getheaders request */
 static constexpr auto HEADERS_RESPONSE_TIME{2min};
+/** Getheaders messages on their way to one peer in the second pass of a low-work headers sync. A
+ *  response has about 160 kB, so all of them fit into the default receive buffer of a peer. */
+static constexpr size_t MAX_REDOWNLOAD_REQUESTS{8};
 /** Protect at least this many outbound peers from disconnection due to slow/
  * behind headers chain.
  */
@@ -2699,12 +2702,7 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
     const bool can_lead{node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd, NATIVE_IBD_PRESYNC) &&
         m_chainman.IsInitialBlockDownload() && !pfrom.HasPermission(NetPermissionFlags::NoBan) &&
         headers.size() == MAX_HEADERS_RESULTS && m_opts.max_headers_result == MAX_HEADERS_RESULTS};
-#if defined(__APPLE__) && defined(__aarch64__)
-    constexpr bool check_presync_phase{true};
-#else
-    const bool check_presync_phase{local_proof_time != nullptr || can_lead};
-#endif
-    const bool established_presync = check_presync_phase && WITH_LOCK(peer.m_headers_sync_mutex, return peer.m_headers_sync &&
+    const bool established_presync = WITH_LOCK(peer.m_headers_sync_mutex, return peer.m_headers_sync &&
         peer.m_headers_sync->GetState() == HeadersSyncState::State::PRESYNC);
     const bool measure_proof_time{local_proof_time && established_presync};
     const auto proof_started{measure_proof_time ? SteadyClock::now() : SteadyClock::time_point{}};
@@ -2810,7 +2808,15 @@ bool PeerManagerImpl::IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfro
         const std::optional<int64_t> previous_presync_height{
             local_proof_time > 0us && peer.m_headers_sync->GetState() == HeadersSyncState::State::PRESYNC
                 ? std::optional{peer.m_headers_sync->GetPresyncHeight()} : std::nullopt};
+        const bool more_responses{peer.m_headers_sync->OutstandingRedownloads() > 1};
         auto result = peer.m_headers_sync->ProcessNextHeaders(headers, headers.size() == m_opts.max_headers_result);
+        if (!result.success && more_responses) {
+            // HEADERS responses have no request IDs. Do not take the ones that are still on their
+            // way for anything else.
+            LogDebug(BCLog::NET, "Disconnecting peer=%d with outstanding responses of a failed headers sync\n", pfrom.GetId());
+            pfrom.fDisconnect = true;
+            headers.clear();
+        }
         if (previous_presync_height && result.success && result.request_more) {
             const auto credit_before{peer.m_headers_sync_proof_credit};
             peer.m_headers_sync->AccountForLocalPresyncProofTime(*previous_presync_height, local_proof_time,
@@ -2836,19 +2842,20 @@ bool PeerManagerImpl::IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfro
             if (result.success) peer.m_last_getheaders_timestamp = {};
         }
         if (result.request_more && !sent_lead) {
-            auto locator = peer.m_headers_sync->NextHeadersRequestLocator();
-            // If we were instructed to ask for a locator, it should not be empty.
-            Assume(!locator.vHave.empty());
             // We can only be instructed to request more if processing was successful.
             Assume(result.success);
-            if (!locator.vHave.empty()) {
-                // It should be impossible for the getheaders request to fail,
-                // because we just cleared the last getheaders timestamp.
-                bool sent_getheaders = MaybeSendGetHeaders(pfrom, locator, peer);
-                Assume(sent_getheaders);
+            const bool request_ahead{node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd)};
+            const auto locators{peer.m_headers_sync->NextRequestLocators(request_ahead ? MAX_REDOWNLOAD_REQUESTS : 1)};
+            // Without a new request, earlier ones are still on their way.
+            Assume(!locators.empty() || peer.m_headers_sync->OutstandingRedownloads() > 0);
+            for (const auto& locator : locators) {
+                // If we were instructed to ask for a locator, it should not be empty.
+                if (!Assume(!locator.vHave.empty())) continue;
+                MakeAndPushMessage(pfrom, NetMsgType::GETHEADERS, locator, uint256());
                 LogDebug(BCLog::NET, "more getheaders (from %s) to peer=%d\n",
                     locator.vHave.front().ToString(), pfrom.GetId());
             }
+            peer.m_last_getheaders_timestamp = NodeClock::now();
         }
 
         if (peer.m_headers_sync->GetState() == HeadersSyncState::State::FINAL) {
