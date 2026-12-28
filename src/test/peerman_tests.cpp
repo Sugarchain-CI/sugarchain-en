@@ -91,23 +91,15 @@ BOOST_AUTO_TEST_CASE(ibd_delivery_budget_is_bounded_and_ignores_idle_time)
     BOOST_CHECK_LE(distant.Limit(16, 128), 128);
 }
 
-BOOST_AUTO_TEST_CASE(ibd_request_budget_defaults_to_platform_and_ram_policy)
+BOOST_AUTO_TEST_CASE(ibd_request_budget_defaults_to_ram_policy)
 {
     constexpr uint64_t four_gib{4ULL << 30};
     constexpr uint64_t eight_gib{8ULL << 30};
-#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || \
-    (defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__)))
-    constexpr int shared_4_gib_limit{64};
-    constexpr int shared_8_gib_limit{128};
-#else
-    constexpr int shared_4_gib_limit{16};
-    constexpr int shared_8_gib_limit{16};
-#endif
     const ArgsManager args;
     for (const auto& [total_ram, expected] : std::vector<std::pair<uint64_t, int>>{
-             {0, 16}, {four_gib - 1, 16}, {four_gib, shared_4_gib_limit},
-             {eight_gib - 1, shared_4_gib_limit}, {eight_gib, shared_8_gib_limit},
-             {std::numeric_limits<uint64_t>::max(), shared_8_gib_limit}}) {
+             {0, 16}, {four_gib - 1, 16}, {four_gib, 64},
+             {eight_gib - 1, 64}, {eight_gib, 128},
+             {std::numeric_limits<uint64_t>::max(), 128}}) {
         for (const auto chain : {ChainType::MAIN, ChainType::TESTNET}) {
             PeerManager::Options options;
             node::ApplyArgsManOptions(args, options, chain, total_ram);

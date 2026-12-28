@@ -759,7 +759,7 @@ const std::vector<std::string> TEST_OPTIONS_DOC{
     "reindex_after_failure_noninteractive_yes (When asked for a reindex after failure interactively, simulate as-if answered with 'yes')",
     "bip94 (enforce BIP94 consensus rules)",
     "bitcoinregtest (use the inherited Bitcoin regtest addresses, subsidy, and snapshot fixtures)",
-    "sharedibd (exercise the public-chain initial-sync policy on regtest, regardless of platform)",
+    "sharedibd (exercise the public-chain initial-sync policy on regtest)",
 };
 
 bool HasTestOption(const ArgsManager& args, const std::string& test_option)

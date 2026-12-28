@@ -8,7 +8,6 @@ Only a localhost test peer connects. Mainnet minimum chainwork is unchanged;
 """
 from io import BytesIO
 from pathlib import Path
-import platform
 
 from test_framework.messages import CBlock, CBlockHeader, MAGIC_BYTES, msg_headers
 from test_framework.p2p import P2PInterface
@@ -99,14 +98,10 @@ class SugarchainHeaderPoWTest(BitcoinTestFramework):
             header.deserialize(BytesIO(raw[offset:offset + 80]))
             headers.append(header)
 
-        native_lead = (platform.system(), platform.machine().lower()) in {
-            ("Darwin", "arm64"), ("Windows", "amd64"), ("Windows", "x86_64"),
-        }
-        if native_lead:
-            # Keep the later-invalid batch cold long enough for the owned peer
-            # to queue its response while the earlier proof checks are running.
-            self.check_presync_lead_failure(node, headers, bad_index=-1)
-            self.check_presync_lead_failure(node, headers, bad_index=0)
+        # Keep the later-invalid batch cold long enough for the owned peer
+        # to queue its response while the earlier proof checks are running.
+        self.check_presync_lead_failure(node, headers, bad_index=-1)
+        self.check_presync_lead_failure(node, headers, bad_index=0)
 
         peer = node.add_p2p_connection(P2PInterface(), supports_v2_p2p=False)
         for offset in range(0, len(headers), 2000):

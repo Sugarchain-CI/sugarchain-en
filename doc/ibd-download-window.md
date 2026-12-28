@@ -18,7 +18,7 @@ PoW, chainwork, proof-failure bounds, evidence reuse, DB formats and durability 
 
 ## Default per-peer request ceiling
 
-During Mainnet IBD, Windows x86-64 and Apple Silicon builds default to a ceiling of 64 with at least 4 GiB of detected physical RAM and 128 with at least 8 GiB. Lower or undetected RAM uses 16. Other platforms and networks default to 16. An explicit `-maxibdblocksinflight` value still takes precedence and is clamped to 16–128. The delivery controller adapts within 16 and the selected ceiling. Outside IBD the per-peer limit stays at 16.
+During Mainnet and Testnet7 IBD, the default is a ceiling of 64 with at least 4 GiB of detected physical RAM and 128 with at least 8 GiB. Lower or undetected RAM and 32-bit builds use 16. Other networks default to 16. An explicit `-maxibdblocksinflight` value still takes precedence and is clamped to 16–128. The delivery controller adapts within 16 and the selected ceiling. Outside IBD the per-peer limit stays at 16.
 
 Outstanding requests track block references. They do not reserve receive buffers per block. The per-connection receive-queue pause threshold (5,000,000 bytes by default), individual message size limits, stall timeouts and 4096-block IBD lookahead still apply. The pause threshold is backpressure rather than a strict memory cap. Complete messages can be queued above that threshold before reads pause, and transport and validation use additional memory. Higher ceilings may increase live buffering, disk activity and peak RSS during IBD.
 

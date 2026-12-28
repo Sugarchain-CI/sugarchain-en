@@ -97,11 +97,6 @@ TRACEPOINT_SEMAPHORE(net, misbehaving_connection);
  *  Timeout = base + per_header * (expected number of headers) */
 static constexpr auto HEADERS_DOWNLOAD_TIMEOUT_BASE = 15min;
 static constexpr auto HEADERS_DOWNLOAD_TIMEOUT_PER_HEADER = 1ms;
-#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || (defined(__APPLE__) && defined(__aarch64__))
-static constexpr bool NATIVE_IBD_PRESYNC{true};
-#else
-static constexpr bool NATIVE_IBD_PRESYNC{false};
-#endif
 /** How long to wait for a peer to respond to a getheaders request */
 static constexpr auto HEADERS_RESPONSE_TIME{2min};
 /** Protect at least this many outbound peers from disconnection due to slow/
@@ -2681,7 +2676,7 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
         }
     }
     // Do these headers have proof-of-work matching what's claimed?
-    const bool can_lead{node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd, NATIVE_IBD_PRESYNC) &&
+    const bool can_lead{node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd) &&
         m_chainman.IsInitialBlockDownload() && !pfrom.HasPermission(NetPermissionFlags::NoBan) &&
         headers.size() == MAX_HEADERS_RESULTS && m_opts.max_headers_result == MAX_HEADERS_RESULTS};
 #if defined(__APPLE__) && defined(__aarch64__)
@@ -2734,7 +2729,7 @@ arith_uint256 PeerManagerImpl::GetAntiDoSWorkThreshold()
 
 bool PeerManagerImpl::CanAlignInitialHeadersSync(const CNode& node, Peer& peer) const
 {
-    if (node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd, NATIVE_IBD_PRESYNC) &&
+    if (node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd) &&
         m_chainman.IsInitialBlockDownload() && !node.HasPermission(NetPermissionFlags::NoBan)) {
         LOCK(peer.m_headers_sync_mutex);
         return !peer.m_headers_sync;
@@ -5988,7 +5983,7 @@ bool PeerManagerImpl::SendMessages(CNode& node)
                         std::chrono::microseconds{HEADERS_DOWNLOAD_TIMEOUT_PER_HEADER} *
                         Ticks<std::chrono::seconds>(NodeClock::now() - m_chainman.m_best_header->Time()) / consensusParams.nPowTargetSpacing};
                     peer.m_headers_sync_timeout = current_time + HEADERS_DOWNLOAD_TIMEOUT_BASE + missing_headers_allowance;
-                    if (node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd, NATIVE_IBD_PRESYNC)) {
+                    if (node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd)) {
                         // Bound total local credit without changing the peer's original network allowance.
                         peer.m_headers_sync_proof_credit = std::max(0us, missing_headers_allowance);
                     }

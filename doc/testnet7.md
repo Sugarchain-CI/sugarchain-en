@@ -24,14 +24,14 @@ The functional test starts two isolated nodes with the default chain-work policy
 
 ## Shared initial synchronization policies
 
-Testnet7 shares the bounded initial-block-download policies used on mainnet. Platform eligibility, explicit argument overrides, peer permissions, proof validation and timeout caps are retained.
+Testnet7 shares the bounded initial-block-download policies used on mainnet. They are the same on all platforms. Explicit argument overrides, peer permissions, proof validation and timeout caps are retained.
 
-- On Windows x86-64 and Intel/Apple Silicon macOS, automatic per-peer IBD request limits are 64 with at least 4 GiB RAM and 128 with at least 8 GiB. Lower-memory and other-platform defaults remain 16; `-maxibdblocksinflight` overrides the automatic selection within the existing bounds.
-- On Windows x86-64 and Apple Silicon macOS, eligible initial header synchronization can align its starting batch, overlap a subsequent header request with local Yespower checking, and account for bounded local proof time when evaluating peer deadlines.
-- On all platforms, an already timely, matching full block at the head of the receive queue gets the same single dispatch opportunity before an IBD download timeout disconnects its peer. This does not extend permission, proof or repeated-deferral limits.
+- Automatic per-peer IBD request limits are 64 with at least 4 GiB RAM and 128 with at least 8 GiB. The default for less memory and for 32-bit builds remains 16; `-maxibdblocksinflight` overrides the automatic selection within the existing bounds.
+- Eligible initial header synchronization can align its starting batch, overlap a subsequent header request with local Yespower checking, and account for bounded local proof time when evaluating peer deadlines.
+- An already timely, matching full block at the head of the receive queue gets the same single dispatch opportunity before an IBD download timeout disconnects its peer. This does not extend permission, proof or repeated-deferral limits.
 
 The Testnet7 default minimum chain work remains zero. A diagnostic requiring genuine two-pass header pre-synchronization must use a valid chain longer than the header batch and set the receiver's `-minimumchainwork` to the verified target's actual cumulative work. Confirm positive `presynced_headers`, subsequent header redownload, exact target hash/work and `initialblockdownload=false`; an ordinary short-chain download does not establish PRESYNC coverage.
 
-For isolated correctness tests, `-regtest -test=sharedibd` opts into the shared policies on every platform, including hosts where production platform gates are normally inactive. Regtest's SHA256d proof algorithm, genesis and consensus rules are retained. Its normal behavior is unchanged without this option; `-test` options remain rejected outside Regtest. This mode covers control flow and cannot measure Yespower verification throughput.
+For isolated correctness tests, `-regtest -test=sharedibd` opts into the shared policies. Regtest's SHA256d proof algorithm, genesis and consensus rules are retained. Its normal behavior is unchanged without this option; `-test` options remain rejected outside Regtest. This mode covers control flow and cannot measure Yespower verification throughput.
 
 Disk I/O optimizations and common Yespower verification caches are separate from these network eligibility policies. This change does not enable the inherited Bitcoin Signet or Testnet4 modes.
