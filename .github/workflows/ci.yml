@@ -621,7 +621,7 @@ jobs:
           - name: '32 bit ARM'
             warp-runner: 'ubuntu-24.04-arm' # Warp's Arm runners don't support 32-bit mode currently
             fallback-runner: 'ubuntu-24.04-arm'
-            timeout-minutes: 120
+            timeout-minutes: 300 # Leaves time for emulation, see below
             file-env: './ci/test/00_setup_env_arm.sh'
             armhf-probe-image: mirror.gcr.io/debian:trixie-slim@sha256:ced25bc1bff26885d07c82647bc5ad766731d578e8cbc0d02b2e45b2095eaa67
             provider: 'gha'
@@ -768,6 +768,8 @@ jobs:
           docker pull --platform linux/arm/v7 "$ARMHF_PROBE_IMAGE"
           if ! docker run --rm --platform linux/arm/v7 "$ARMHF_PROBE_IMAGE" /usr/bin/true; then
             echo 'emulate=true' >> "$GITHUB_OUTPUT"
+            # Emulated Yespower tests take over four times as long as native ones.
+            echo 'TEST_RUNNER_TIMEOUT_FACTOR=120' >> "$GITHUB_ENV"
           fi
 
       - name: Enable 32-bit ARM emulation
