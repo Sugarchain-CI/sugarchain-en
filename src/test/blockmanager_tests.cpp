@@ -675,6 +675,72 @@ BOOST_FIXTURE_TEST_CASE(windows_mainnet_block_reader_append_seeks_and_short_read
     BOOST_REQUIRE(blockman.ReadRawBlock(first));
 }
 
+BOOST_FIXTURE_TEST_CASE(windows_cached_block_files_follow_their_paths, LargeWindowsBlockWriteSetup)
+{
+    CBlock block;
+    block.nVersion = 12;
+    const auto first{blockman.WriteBlock(block, 1)};
+    BOOST_REQUIRE(!first.IsNull());
+    const auto path{blockman.GetBlockPosFilename(first)};
+    auto moved{path};
+    moved += ".moved";
+
+    // The first read after a change compares the cached file with its path.
+    // Later reads can rely on what that comparison recorded.
+    const auto check_reads = [&](bool expected) {
+        for (int i{0}; i < 3; ++i) BOOST_CHECK_EQUAL(blockman.ReadRawBlock(first).has_value(), expected);
+    };
+    check_reads(true);
+    fs::rename(path, moved);
+    check_reads(false);
+    fs::rename(moved, path);
+    check_reads(true);
+
+    // A different file takes over the path.
+    fs::rename(path, moved);
+    {
+        AutoFile other{fsbridge::fopen(path, "wb")};
+        BOOST_REQUIRE(!other.IsNull());
+        other.write(std::array<std::byte, 512>{});
+        BOOST_REQUIRE_EQUAL(other.fclose(), 0);
+    }
+    check_reads(false);
+    BOOST_REQUIRE(fs::remove(path));
+    check_reads(false);
+    fs::rename(moved, path);
+    check_reads(true);
+
+    // The file loses the name it was opened with, but survives through a hard link.
+    fs::create_hard_link(path, moved);
+    check_reads(true);
+    BOOST_REQUIRE(fs::remove(path));
+    check_reads(false);
+    fs::rename(moved, path);
+    check_reads(true);
+
+    // A cached writer must not keep appending to a file that left its path.
+    const auto second{blockman.WriteBlock(block, 2)};
+    BOOST_REQUIRE(!second.IsNull());
+    BOOST_REQUIRE_EQUAL(second.nFile, first.nFile);
+    BOOST_REQUIRE(blockman.ReadRawBlock(second));
+    fs::rename(path, moved);
+    const auto third{blockman.WriteBlock(block, 3)};
+    const auto fourth{blockman.WriteBlock(block, 4)};
+    BOOST_REQUIRE(!third.IsNull());
+    BOOST_REQUIRE(!fourth.IsNull());
+    BOOST_REQUIRE_EQUAL(fourth.nFile, first.nFile);
+    BOOST_CHECK(fs::exists(path));
+    BOOST_CHECK(blockman.ReadRawBlock(third).has_value());
+    BOOST_CHECK(blockman.ReadRawBlock(fourth).has_value());
+    BOOST_CHECK(!blockman.ReadRawBlock(second).has_value());
+    // The file that was moved away keeps exactly the records written before.
+    BOOST_REQUIRE(fs::remove(path));
+    fs::rename(moved, path);
+    check_reads(true);
+    BOOST_CHECK(blockman.ReadRawBlock(second).has_value());
+    BOOST_CHECK(!blockman.ReadRawBlock(third).has_value());
+}
+
 BOOST_AUTO_TEST_CASE(windows_cached_writer_position_and_obfuscation)
 {
     constexpr std::array nonzero_key{std::byte{0x47}, std::byte{0x15}, std::byte{0xcb}, std::byte{0x28},
