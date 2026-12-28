@@ -4591,6 +4591,15 @@ bool ChainstateManager::ProcessNewBlock(const std::shared_ptr<const CBlock>& blo
 {
     AssertLockNotHeld(cs_main);
 
+    if (GetConsensus().fYespowerSugar) {
+        {
+            LOCK(cs_main);
+            if (const auto* known{m_blockman.LookupBlockIndex(block->GetHash())}) m_blockman.CacheKnownBlockProof(*known);
+        }
+        // Calculate a missing proof before taking cs_main. CheckBlock() then finds it in the cache.
+        (void)CheckBlockProofOfWork(*block, GetConsensus());
+    }
+
     {
         CBlockIndex *pindex = nullptr;
         if (new_block) *new_block = false;
@@ -4605,11 +4614,6 @@ bool ChainstateManager::ProcessNewBlock(const std::shared_ptr<const CBlock>& blo
         // malleability that cause CheckBlock() to fail; see e.g. CVE-2012-2459 and
         // https://lists.linuxfoundation.org/pipermail/bitcoin-dev/2019-February/016697.html.  Because CheckBlock() is
         // not very expensive, the anti-DoS benefits of caching failure (of a definitely-invalid block) are not substantial.
-        if (GetConsensus().fYespowerSugar) {
-            if (const auto* known{m_blockman.LookupBlockIndex(block->GetHash())}) {
-                CacheVerifiedBlockIndexProof(*known, GetConsensus());
-            }
-        }
         bool ret = CheckBlock(*block, state, GetConsensus());
         if (ret) {
             // Store to disk

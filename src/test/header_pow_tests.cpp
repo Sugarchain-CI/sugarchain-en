@@ -116,6 +116,16 @@ struct Observation {
     }
 };
 
+// Same public height-1 fixture as the localhost P2P regression.
+std::shared_ptr<CBlock> PublicBlock1()
+{
+    DataStream data{ParseHex("00000020dc0a1b811b38833a4f9df704828c1dbccab7784c52faadfe995fb7dbc2ae5e7d79ec153afd87d19a5bf3d4b58737e26afe991832d7da6c45dfeb2f3343917541fc4e615dffff3f1f4d07000001020000000001010000000000000000000000000000000000000000000000000000000000000000ffffffff03510101ffffffff02000000000100000023210267e719468109813a051f8e95a67fe3644fc99d3e6bcccfa00badd1776e58db58ac0000000000000000266a24aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf90120000000000000000000000000000000000000000000000000000000000000000000000000")};
+    auto block{std::make_shared<CBlock>()};
+    data >> TX_WITH_WITNESS(*block);
+    BOOST_REQUIRE(data.empty());
+    return block;
+}
+
 struct CacheBudget {
     explicit CacheBudget(size_t bytes) { InitYespowerVerificationCache(bytes); }
     ~CacheBudget() { InitYespowerVerificationCache(DEFAULT_YESPOWER_CACHE_BYTES); }
@@ -580,15 +590,81 @@ BOOST_FIXTURE_TEST_CASE(indexed_proofs_survive_eviction_but_not_disk_copies, Tes
     }
 }
 
+// After a restart, the index has the headers, but this process has not calculated their proofs.
+BOOST_FIXTURE_TEST_CASE(stored_evidence_spares_blocks_a_second_calculation, TestingSetup)
+{
+    CacheBudget budget{DEFAULT_YESPOWER_CACHE_BYTES};
+    auto& chainman{*m_node.chainman};
+    auto& blockman{chainman.m_blockman};
+    const auto& params{chainman.GetConsensus()};
+    DataStream stream{test::data::sugarchain_headers};
+    std::vector<CBlockHeader> headers(520); // More than one batch of the scan.
+    for (auto& header : headers) stream >> header;
+    std::vector<const CBlockIndex*> entries;
+    kernel::BlockTreeDB* db{nullptr};
+    {
+        LOCK(cs_main);
+        for (const auto& header : headers) entries.push_back(blockman.AddToBlockIndex(header, chainman.m_best_header));
+        blockman.WriteBlockIndexDB(); // No evidence yet.
+        db = blockman.m_block_tree_db.get();
+    }
+    const auto calculations = [&](const auto& use) {
+        InitYespowerVerificationCache(1 << 20);
+        Observation observation;
+        use();
+        return calls.load();
+    };
+    const auto check_known_header = [&](size_t i) {
+        WITH_LOCK(cs_main, blockman.CacheKnownBlockProof(*entries.at(i)));
+        BOOST_CHECK(CheckBlockProofOfWork(headers.at(i), params));
+    };
+#ifdef ENABLE_YESPOWER_TEST_WRAP
+    constexpr unsigned one{1};
+#else
+    constexpr unsigned one{0};
+#endif
+    BOOST_CHECK_EQUAL(calculations([&] { check_known_header(1); }), one);
+
+    // An earlier process has stored the evidence.
+    kernel::HistoricalPoWStats stats;
+    util::SignalInterrupt interrupt;
+    BOOST_CHECK(!db->VerifyHistoricalPoW(params, interrupt, stats, 0, {}, 8));
+    BOOST_CHECK_GE(stats.verified.load(), headers.size());
+    BOOST_CHECK(blockman.m_historical_pow.state != kernel::HistoricalPoWStats::COMPLETE);
+    BOOST_CHECK_EQUAL(calculations([&] { check_known_header(1); }), 0U);
+    BOOST_CHECK_EQUAL(calculations([&] {
+        const auto block{PublicBlock1()};
+        BOOST_REQUIRE(block->GetHash() == headers.front().GetHash());
+        BOOST_CHECK(chainman.ProcessNewBlock(block, true, true, nullptr));
+    }), 0U);
+    BOOST_CHECK_EQUAL(WITH_LOCK(cs_main, return chainman.ActiveChain().Height()), 1);
+    BOOST_CHECK_EQUAL(calculations([&] {
+        CBlock block;
+        BOOST_CHECK(blockman.ReadBlock(block, *entries.front()));
+    }), 0U);
+
+    // Only a complete scan stands for the evidence of a single header.
+    db->Erase(std::make_pair(uint8_t{'y'}, headers.at(1).GetHash()));
+    BOOST_CHECK_EQUAL(calculations([&] { check_known_header(1); }), one);
+    blockman.m_historical_pow.state = kernel::HistoricalPoWStats::COMPLETE;
+    BOOST_CHECK_EQUAL(calculations([&] { check_known_header(1); }), 0U);
+
+    // An altered header gets no evidence, and stored evidence never becomes evidence of this process.
+    auto altered{headers.at(2)};
+    altered.nNonce ^= 1;
+    BOOST_CHECK_EQUAL(calculations([&] {
+        WITH_LOCK(cs_main, blockman.CacheKnownBlockProof(*entries.at(2)));
+        BOOST_CHECK(!CheckBlockProofOfWork(altered, params));
+    }), one);
+    LOCK(cs_main);
+    BOOST_CHECK(std::ranges::none_of(entries, [](const auto* index) EXCLUSIVE_LOCKS_REQUIRED(::cs_main) { return index->HasCurrentProcessYespowerEvidence(); }));
+}
+
 BOOST_FIXTURE_TEST_CASE(indexed_proof_does_not_accept_mutated_body_or_disk_header, TestingSetup)
 {
     CacheBudget budget{DEFAULT_YESPOWER_CACHE_BYTES};
     auto& chainman{*m_node.chainman};
-    // Same public height-1 fixture as the localhost P2P regression.
-    DataStream data{ParseHex("00000020dc0a1b811b38833a4f9df704828c1dbccab7784c52faadfe995fb7dbc2ae5e7d79ec153afd87d19a5bf3d4b58737e26afe991832d7da6c45dfeb2f3343917541fc4e615dffff3f1f4d07000001020000000001010000000000000000000000000000000000000000000000000000000000000000ffffffff03510101ffffffff02000000000100000023210267e719468109813a051f8e95a67fe3644fc99d3e6bcccfa00badd1776e58db58ac0000000000000000266a24aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf90120000000000000000000000000000000000000000000000000000000000000000000000000")};
-    auto block{std::make_shared<CBlock>()};
-    data >> TX_WITH_WITNESS(*block);
-    BOOST_REQUIRE(data.empty());
+    const auto block{PublicBlock1()};
     const CBlockHeader header{*block};
     BlockValidationState state;
     {

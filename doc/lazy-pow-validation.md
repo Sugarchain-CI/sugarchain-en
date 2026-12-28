@@ -46,6 +46,12 @@ an index with a trusted validation status does not. Reused disk evidence never s
 Normal index flushes atomically save genuine live evidence with their index update;
 background results use synchronous atomic batches of at most 512 entries.
 
+A block repeats the proof check of its header. When a block with a known header arrives
+or is read from disk, matching evidence spares it a second calculation. The node reads
+the evidence of this header, or relies on the worker after it has completed. Without
+this, a restart during initial sync limited the block download to the speed of one
+thread that calculates Yespower. No evidence is written because of such a block.
+
 Absent, unknown-version, mismatched or unreadable evidence is a cache miss and
 requires verification. A failed DB iterator/read is a storage error, not successful
 completion. The worker copies at most 512 index records and releases each iterator
@@ -54,9 +60,9 @@ most 512 headers remain alive until queue completion; no DB
 iterator or live index pointer is held during computation. Failed batches are
 resolved with individual genuine checks, and only confirmed successes preceding
 the failure are persisted. Exceptions propagate as resource/storage errors.
-It takes `cs_main` only briefly to inspect live results. Shutdown interrupts and
-joins the worker
-before the database is destroyed. Interruption finishes the bounded in-flight
+It takes `cs_main` only briefly for every batch: to deserialize the index records and
+to inspect live results. Shutdown interrupts and joins the worker before the database
+is destroyed. Interruption finishes the bounded in-flight
 batch before joining, rather than leaving tasks referencing freed headers.
 Committed batches survive interruption; an uncommitted batch can be checked again after a crash.
 

@@ -95,8 +95,11 @@ YespowerCacheUsage GetYespowerVerificationCacheUsage();
  */
 bool ShrinkYespowerVerificationCache();
 
-/** With cs_main held, restore an evicted proof from a genuinely checked live index. */
-void CacheVerifiedBlockIndexProof(const CBlockIndex& index, const Consensus::Params& params) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
+/** With cs_main held, restore an evicted proof from a genuinely checked live index.
+ *  @param[in] stored_evidence  The caller has confirmed the evidence that this node stored for this header. */
+void CacheVerifiedBlockIndexProof(const CBlockIndex& index, const Consensus::Params& params, bool stored_evidence = false) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
+/** Whether CheckBlockProofOfWork() needs no calculation for this header now. */
+bool IsBlockProofCached(const CBlockHeader& header);
 
 inline constexpr int DEFAULT_HEADER_POW_WORKERS{8};
 inline constexpr int MAX_HEADER_POW_WORKERS{8};

@@ -170,6 +170,20 @@ bool BlockTreeDB::HasYespowerEvidence(const CBlockHeader& header, const Consensu
         evidence.first == 2 && evidence.second == GetYespowerEvidenceDigest(header, consensus);
 }
 
+namespace {
+/** A database value that is copied first and deserialized later. */
+struct RawValue {
+    std::vector<std::byte> bytes;
+
+    template <typename Stream>
+    void Unserialize(Stream& s)
+    {
+        bytes.resize(s.size());
+        s.read(bytes);
+    }
+};
+} // namespace
+
 std::optional<std::string> BlockTreeDB::VerifyHistoricalPoW(const Consensus::Params& consensus,
     const util::SignalInterrupt& interrupt, HistoricalPoWStats& stats, unsigned pause_ms,
     const std::function<bool(const CBlockHeader&)>& live_verified, int pow_workers)
@@ -190,23 +204,41 @@ std::optional<std::string> BlockTreeDB::VerifyHistoricalPoW(const Consensus::Par
     // Short-lived DB snapshots avoid pinning obsolete table files for hours.
     // Keys are block identities, not heights; forks are checked independently.
     while (!interrupt) {
-        std::vector<std::pair<uint256, CDiskBlockIndex>> entries;
-        entries.reserve(512);
+        constexpr auto unreadable_entry{"Lazy PoW: unreadable block-index entry (not a PoW failure)."};
+        std::vector<std::pair<uint256, RawValue>> values;
+        values.reserve(512);
         {
             std::unique_ptr<CDBIterator> cursor{NewIterator()};
             cursor->Seek(std::make_pair(DB_BLOCK_INDEX, last.value_or(uint256{})));
             while (!interrupt && cursor->Valid() && cursor->KeyHasPrefix(DB_BLOCK_INDEX)) {
                 std::pair<uint8_t, uint256> key;
-                CDiskBlockIndex disk;
-                if (!cursor->GetKey(key) || !cursor->GetValue(disk, true)) {
+                RawValue value;
+                if (!cursor->GetKey(key) || !cursor->GetValue(value, true)) {
                     stats.state = HistoricalPoWStats::FAILED;
-                    return "Lazy PoW: unreadable block-index entry (not a PoW failure).";
+                    return unreadable_entry;
                 }
-                if (!last || key.second != *last) entries.emplace_back(key.second, std::move(disk));
+                if (!last || key.second != *last) values.emplace_back(key.second, std::move(value));
                 cursor->Next();
-                if (entries.size() == 512) break;
+                if (values.size() == 512) break;
             }
             cursor->CheckStatus();
+        }
+        std::vector<std::pair<uint256, CDiskBlockIndex>> entries;
+        entries.reserve(values.size());
+        {
+            // Deserializing an entry locks cs_main. The threads that process blocks keep it busy, so
+            // lock it only once per batch, but not while reading from a disk that may be slow.
+            LOCK(::cs_main);
+            for (const auto& [hash, value] : values) {
+                CDiskBlockIndex disk;
+                try {
+                    SpanReader{value.bytes} >> disk;
+                } catch (const std::exception&) {
+                    stats.state = HistoricalPoWStats::FAILED;
+                    return unreadable_entry;
+                }
+                entries.emplace_back(hash, std::move(disk));
+            }
         }
         // An interrupted empty/partial read is not a completed scan.
         if (interrupt) break;
@@ -1880,12 +1912,28 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
     return true;
 }
 
+void BlockManager::CacheKnownBlockProof(const CBlockIndex& index) const
+{
+    AssertLockHeld(::cs_main);
+    if (!GetConsensus().fYespowerSugar) return;
+    bool stored_evidence{false};
+    if (!index.HasCurrentProcessYespowerEvidence()) {
+        const auto header{index.GetBlockHeader()};
+        if (IsBlockProofCached(header)) return;
+        // Headers without current-process evidence were loaded at startup. The background scan
+        // confirms the evidence of all of them. Before it has finished, read that of this header.
+        stored_evidence = m_historical_pow.state == kernel::HistoricalPoWStats::COMPLETE ||
+            m_block_tree_db->HasYespowerEvidence(header, GetConsensus());
+    }
+    CacheVerifiedBlockIndexProof(index, GetConsensus(), stored_evidence);
+}
+
 bool BlockManager::ReadBlock(CBlock& block, const CBlockIndex& index) const
 {
     FlatFilePos block_pos;
     {
         LOCK(cs_main);
-        CacheVerifiedBlockIndexProof(index, GetConsensus());
+        CacheKnownBlockProof(index);
         block_pos = index.GetBlockPos();
     }
     return ReadBlock(block, block_pos, index.GetBlockHash());

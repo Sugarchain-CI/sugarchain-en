@@ -428,6 +428,12 @@ public:
 
     const util::SignalInterrupt& m_interrupt;
     kernel::HistoricalPoWStats m_historical_pow;
+    /**
+     * Spare the block of a known header the calculation of its Yespower proof, if this process has
+     * calculated it or an earlier one has stored evidence of it. Without the latter, a node that was
+     * restarted during initial sync would calculate the proofs of all blocks again, one by one.
+     */
+    void CacheKnownBlockProof(const CBlockIndex& index) const EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
     bool UsesHistoricalPoWTrust() const { return m_opts.fast_startup; }
     std::atomic<bool> m_importing{false};
 
