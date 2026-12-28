@@ -2702,12 +2702,7 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
     const bool can_lead{node::UseSharedPresyncPolicy(m_chainparams, m_opts.regtest_shared_ibd, NATIVE_IBD_PRESYNC) &&
         m_chainman.IsInitialBlockDownload() && !pfrom.HasPermission(NetPermissionFlags::NoBan) &&
         headers.size() == MAX_HEADERS_RESULTS && m_opts.max_headers_result == MAX_HEADERS_RESULTS};
-#if defined(__APPLE__) && defined(__aarch64__)
-    constexpr bool check_presync_phase{true};
-#else
-    const bool check_presync_phase{local_proof_time != nullptr || can_lead};
-#endif
-    const bool established_presync = check_presync_phase && WITH_LOCK(peer.m_headers_sync_mutex, return peer.m_headers_sync &&
+    const bool established_presync = WITH_LOCK(peer.m_headers_sync_mutex, return peer.m_headers_sync &&
         peer.m_headers_sync->GetState() == HeadersSyncState::State::PRESYNC);
     const bool measure_proof_time{local_proof_time && established_presync};
     const auto proof_started{measure_proof_time ? SteadyClock::now() : SteadyClock::time_point{}};
