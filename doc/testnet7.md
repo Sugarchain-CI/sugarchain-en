@@ -27,7 +27,7 @@ The functional test starts two isolated nodes with the default chain-work policy
 Testnet7 shares the bounded initial-block-download policies used on mainnet. Platform eligibility, explicit argument overrides, peer permissions, proof validation and timeout caps are retained.
 
 - On Windows x86-64 and Intel/Apple Silicon macOS, automatic per-peer IBD request limits are 64 with at least 4 GiB RAM and 128 with at least 8 GiB. Lower-memory and other-platform defaults remain 16; `-maxibdblocksinflight` overrides the automatic selection within the existing bounds.
-- On Windows x86-64 and Apple Silicon macOS, eligible initial header synchronization can align its starting batch, overlap a subsequent header request with local Yespower checking, and account for bounded local proof time when evaluating peer deadlines.
+- On all platforms, eligible initial header synchronization can align its starting batch, overlap a subsequent header request with local Yespower checking, and account for bounded local proof time when evaluating peer deadlines.
 - On all platforms, an already timely, matching full block at the head of the receive queue gets the same single dispatch opportunity before an IBD download timeout disconnects its peer. This does not extend permission, proof or repeated-deferral limits.
 
 The Testnet7 default minimum chain work remains zero. A diagnostic requiring genuine two-pass header pre-synchronization must use a valid chain longer than the header batch and set the receiver's `-minimumchainwork` to the verified target's actual cumulative work. Confirm positive `presynced_headers`, subsequent header redownload, exact target hash/work and `initialblockdownload=false`; an ordinary short-chain download does not establish PRESYNC coverage.

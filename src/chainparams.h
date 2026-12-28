@@ -22,10 +22,10 @@ constexpr bool UseSharedIbdPolicy(ChainType chain, bool regtest_opt_in, bool nat
 }
 
 /** Public PRESYNC optimizations are for Yespower chains. Regtest keeps its own proof rules. */
-inline bool UseSharedPresyncPolicy(const CChainParams& params, bool regtest_opt_in, bool native_platform = true)
+inline bool UseSharedPresyncPolicy(const CChainParams& params, bool regtest_opt_in)
 {
     const auto chain{params.GetChainType()};
-    return UseSharedIbdPolicy(chain, regtest_opt_in, native_platform) &&
+    return UseSharedIbdPolicy(chain, regtest_opt_in) &&
         (params.GetConsensus().fYespowerSugar || chain == ChainType::REGTEST);
 }
 } // namespace node
