@@ -227,9 +227,22 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
 
       - name: Install Homebrew packages
+        # Prebuilt packages install within minutes. Stop early if Homebrew starts to compile LLVM or Qt.
+        timeout-minutes: 45
         env:
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+          # Homebrew no longer builds packages for Intel. At this homebrew-core
+          # revision, every package installed below still has an Intel build.
+          INTEL_HOMEBREW_CORE: 229d435d9fc7d166b417e94ce66db01d6b34cf97
         run: |
+          if [[ "${{ matrix.arch }}" == x86_64 ]]; then
+            core=$(brew --repository homebrew/core)
+            git init --quiet "$core"
+            git -C "$core" config remote.origin.url https://github.com/Homebrew/homebrew-core
+            git -C "$core" fetch --quiet --depth 1 origin "$INTEL_HOMEBREW_CORE"
+            git -C "$core" checkout --quiet --force FETCH_HEAD
+            export HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1
+          fi
           # A workaround for "The `brew link` step did not complete successfully" error.
           brew install --quiet python@3 || brew link --overwrite python@3
           brew install --quiet coreutils ninja pkgconf ccache boost libevent zeromq qt@6 qrencode capnp
