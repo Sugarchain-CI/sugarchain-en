@@ -15,12 +15,7 @@
 namespace node {
 
 namespace {
-#if (defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))) || \
-    (defined(__APPLE__) && (defined(__aarch64__) || defined(__x86_64__)))
-constexpr bool USE_RAM_BASED_IBD_REQUEST_LIMIT{true};
-#else
-constexpr bool USE_RAM_BASED_IBD_REQUEST_LIMIT{false};
-#endif
+// The detected RAM of a 32-bit build is always below the first step.
 constexpr uint64_t IBD_REQUEST_LIMIT_64_MIN_RAM{4096ULL << 20};
 constexpr uint64_t IBD_REQUEST_LIMIT_128_MIN_RAM{8192ULL << 20};
 } // namespace
@@ -45,7 +40,7 @@ void ApplyArgsManOptions(const ArgsManager& argsman, PeerManager::Options& optio
     options.regtest_shared_ibd = chain == ChainType::REGTEST && HasTestOption(argsman, "sharedibd");
     if (auto value{argsman.GetIntArg("-maxibdblocksinflight")}) {
         options.ibd_block_request_limit = std::clamp<int64_t>(*value, DEFAULT_IBD_BLOCK_REQUEST_LIMIT, MAX_IBD_BLOCK_REQUEST_LIMIT);
-    } else if (UseSharedIbdPolicy(chain, options.regtest_shared_ibd, USE_RAM_BASED_IBD_REQUEST_LIMIT)) {
+    } else if (UseSharedIbdPolicy(chain, options.regtest_shared_ibd)) {
         if (total_ram >= IBD_REQUEST_LIMIT_128_MIN_RAM) {
             options.ibd_block_request_limit = MAX_IBD_BLOCK_REQUEST_LIMIT;
         } else if (total_ram >= IBD_REQUEST_LIMIT_64_MIN_RAM) {
