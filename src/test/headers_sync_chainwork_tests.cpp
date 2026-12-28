@@ -13,8 +13,11 @@
 #include <util/time.h>
 #include <validation.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -478,6 +481,88 @@ BOOST_AUTO_TEST_CASE(too_little_work)
         /*exp_request_more=*/false,
         /*exp_headers_size=*/0, /*exp_pow_validated_prev=*/std::nullopt,
         /*exp_locator_hash=*/std::nullopt);
+}
+
+BOOST_AUTO_TEST_CASE(redownload_requests_known_messages_ahead)
+{
+    constexpr size_t message_size{1000}, ahead{4};
+    const std::span<const CBlockHeader> chain{FirstChain()};
+    std::vector<std::span<const CBlockHeader>> messages;
+    for (size_t pos{0}; pos < chain.size(); pos += message_size) {
+        messages.push_back(chain.subspan(pos, std::min(message_size, chain.size() - pos)));
+    }
+    BOOST_REQUIRE_EQUAL(messages.size(), 15U);
+    const auto presync = [&](HeadersSyncState& hss, std::span<const CBlockHeader> last_message) {
+        for (size_t i{0}; i < messages.size(); ++i) {
+            BOOST_REQUIRE_EQUAL(hss.GetState(), State::PRESYNC);
+            const auto& message{i + 1 < messages.size() ? messages[i] : last_message};
+            const auto result{hss.ProcessNextHeaders(message, message.size() == message_size)};
+            BOOST_REQUIRE(result.success && result.request_more);
+            if (hss.GetState() != State::PRESYNC) continue;
+            // The next request depends on this response.
+            const auto locators{hss.NextRequestLocators(ahead)};
+            BOOST_REQUIRE_EQUAL(locators.size(), 1U);
+            BOOST_CHECK_EQUAL(locators[0].vHave.at(0), message.back().GetHash());
+            BOOST_CHECK_EQUAL(hss.OutstandingRedownloads(), 0U);
+        }
+        BOOST_REQUIRE_EQUAL(hss.GetState(), State::REDOWNLOAD);
+    };
+    const auto redownload = [&](HeadersSyncState& hss) {
+        size_t requested{0}, accepted{0};
+        for (size_t received{0}; received < messages.size(); ++received) {
+            const auto locators{hss.NextRequestLocators(ahead)};
+            BOOST_REQUIRE_EQUAL(locators.size(), std::min(messages.size(), received + ahead) - requested);
+            for (const auto& locator : locators) {
+                BOOST_CHECK_EQUAL(locator.vHave.at(0), requested == 0 ? genesis.GetHash() : messages[requested - 1].back().GetHash());
+                ++requested;
+            }
+            BOOST_CHECK_EQUAL(hss.OutstandingRedownloads(), requested - received);
+            const auto result{hss.ProcessNextHeaders(messages[received], messages[received].size() == message_size)};
+            BOOST_REQUIRE(result.success);
+            BOOST_CHECK_EQUAL(result.request_more, received + 1 < messages.size());
+            accepted += result.pow_validated_headers.size();
+        }
+        BOOST_CHECK_EQUAL(hss.GetState(), State::FINAL);
+        BOOST_CHECK_EQUAL(hss.OutstandingRedownloads(), 0U);
+        BOOST_CHECK_EQUAL(accepted, chain.size());
+    };
+    {
+        HeadersSyncState hss{CreateState()};
+        presync(hss, messages.back());
+        redownload(hss);
+    }
+    {
+        // The chain of the peer has grown after the first pass, so the last message is longer.
+        HeadersSyncState hss{/*id=*/0, Params().GetConsensus(),
+            HeadersSyncParams{.commitment_period = COMMITMENT_PERIOD, .redownload_buffer_size = REDOWNLOAD_BUFFER_SIZE},
+            chain_start, /*minimum_required_work=*/arith_uint256{2 * 14'500}};
+        presync(hss, messages.back().first(600));
+        redownload(hss);
+    }
+    {
+        // This message has valid headers, but the requests after it do not continue from its end.
+        HeadersSyncState hss{CreateState()};
+        presync(hss, messages.back());
+        BOOST_CHECK_EQUAL(hss.NextRequestLocators(ahead).size(), ahead);
+        BOOST_REQUIRE(hss.ProcessNextHeaders(messages[0], /*full_headers_message=*/true).success);
+        BOOST_CHECK_EQUAL(hss.OutstandingRedownloads(), ahead - 1);
+        CHECK_RESULT(hss.ProcessNextHeaders(messages[1].first(message_size - 1), /*full_headers_message=*/true),
+            hss, /*exp_state=*/State::FINAL,
+            /*exp_success=*/false, /*exp_request_more=*/false,
+            /*exp_headers_size=*/0, /*exp_pow_validated_prev=*/std::nullopt,
+            /*exp_locator_hash=*/std::nullopt);
+    }
+    {
+        // A second pass that has started with single requests stays that way.
+        HeadersSyncState hss{CreateState()};
+        presync(hss, messages.back());
+        BOOST_CHECK_EQUAL(hss.NextRequestLocators(1).at(0).vHave.at(0), genesis.GetHash());
+        BOOST_REQUIRE(hss.ProcessNextHeaders(messages[0], /*full_headers_message=*/true).success);
+        const auto locators{hss.NextRequestLocators(ahead)};
+        BOOST_REQUIRE_EQUAL(locators.size(), 1U);
+        BOOST_CHECK_EQUAL(locators[0].vHave.at(0), messages[0].back().GetHash());
+        BOOST_CHECK_EQUAL(hss.OutstandingRedownloads(), 0U);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()
