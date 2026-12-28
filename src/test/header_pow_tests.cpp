@@ -361,6 +361,22 @@ BOOST_FIXTURE_TEST_CASE(indexed_header_messages_after_cache_eviction, TestingSet
         BOOST_CHECK(!chainman.m_blockman.LookupBlockIndex(next.GetHash()));
     }
 
+    // Headers loaded from disk have no proof evidence of this process. Repeating them
+    // must not cost a proof each either, or a peer could keep the message handler busy.
+    std::vector<CBlockHeader> from_disk(2000);
+    from_disk.front() = next;
+    for (auto& header : std::span{from_disk}.subspan(1)) stream >> header;
+    {
+        LOCK(cs_main);
+        for (const auto& header : from_disk) {
+            const auto* index{chainman.m_blockman.AddToBlockIndex(header, chainman.m_best_header)};
+            BOOST_REQUIRE(!index->HasCurrentProcessYespowerEvidence());
+        }
+    }
+    InitYespowerVerificationCache(DEFAULT_YESPOWER_CACHE_BYTES);
+    receive(from_disk, 0);
+    BOOST_CHECK(!peer.fDisconnect);
+
     auto invalid{headers.front()};
     do { ++invalid.nNonce; } while (CheckProofOfWorkImpl(invalid.GetPoWHash(), invalid.nBits, chainman.GetConsensus()));
     {

@@ -342,7 +342,8 @@ void OptionsDialog::on_resetButton_clicked()
         QMessageBox::StandardButton btnRetVal = QMessageBox::question(this, tr("Confirm options reset"),
             reset_dialog_text, QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
 
-        if (btnRetVal == QMessageBox::Cancel)
+        // An external shutdown hides the box without choosing a button.
+        if (btnRetVal != QMessageBox::Yes)
             return;
 
         /* reset all options and close GUI */

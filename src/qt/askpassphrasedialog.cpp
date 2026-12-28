@@ -126,7 +126,7 @@ void AskPassphraseDialog::accept()
                                               QMessageBox::Cancel | QMessageBox::Yes, this);
                     msgBoxWarning.setDefaultButton(QMessageBox::Cancel);
                     QMessageBox::StandardButton retval = (QMessageBox::StandardButton)msgBoxWarning.exec();
-                    if (retval == QMessageBox::Cancel) {
+                    if (retval != QMessageBox::Yes) {
                         QDialog::reject();
                         return;
                     }

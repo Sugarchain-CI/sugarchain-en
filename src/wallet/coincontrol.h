@@ -14,13 +14,15 @@
 #include <util/fees.h>
 
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
 
 namespace wallet {
 const int DEFAULT_MIN_DEPTH = 0;
-const int DEFAULT_MAX_DEPTH = 9999999;
+//! No limit. With 5-second blocks, coins exceed 9999999 confirmations after 19 months.
+const int DEFAULT_MAX_DEPTH = std::numeric_limits<int>::max();
 
 const int DEFAULT_WALLET_TX_VERSION = CTransaction::CURRENT_VERSION;
 

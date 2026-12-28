@@ -23,6 +23,8 @@
 #include <chrono>
 
 #include <QApplication>
+#include <QDeadlineTimer>
+#include <QEvent>
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QMutexLocker>
@@ -62,7 +64,11 @@ WalletController::WalletController(ClientModel& client_model, const PlatformStyl
 WalletController::~WalletController()
 {
     m_activity_thread->quit();
-    m_activity_thread->wait();
+    // The worker can be blocked in getOrCreateWallet() on a call queued to this thread.
+    // Keep serving those calls, or both threads would wait for each other forever.
+    while (!m_activity_thread->wait(QDeadlineTimer{10})) {
+        QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
+    }
 }
 
 std::map<std::string, std::pair<bool, std::string>> WalletController::listWalletDir() const

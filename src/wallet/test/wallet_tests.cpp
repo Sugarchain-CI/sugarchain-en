@@ -17,6 +17,8 @@
 #include <key_io.h>
 #include <node/blockstorage.h>
 #include <node/types.h>
+#include <policy/feerate.h>
+#include <policy/fees/block_policy_estimator.h>
 #include <policy/policy.h>
 #include <rpc/server.h>
 #include <script/solver.h>
@@ -31,6 +33,7 @@
 #include <validationinterface.h>
 #include <wallet/coincontrol.h>
 #include <wallet/context.h>
+#include <wallet/fees.h>
 #include <wallet/receive.h>
 #include <wallet/scriptpubkeyman.h>
 #include <wallet/spend.h>
@@ -456,6 +459,21 @@ BOOST_FIXTURE_TEST_CASE(ListCoinsTest, ListCoinsTestingSetup)
     BOOST_CHECK_EQUAL(list.begin()->second.size(), 2U);
 }
 
+// With 5-second blocks, coins exceed 9999999 confirmations after 19 months. They must
+// remain available for spending like the balance that includes them.
+BOOST_FIXTURE_TEST_CASE(old_coins_remain_available, ListCoinsTestingSetup)
+{
+    LOCK(wallet->cs_wallet);
+    wallet->SetLastBlockProcessed(20'000'000, wallet->GetLastBlockHash());
+
+    const CAmount balance{GetBalance(*wallet).m_mine_trusted};
+    BOOST_CHECK_GT(balance, 0);
+    const CCoinControl coin_control;
+    BOOST_CHECK_EQUAL(AvailableCoins(*wallet, &coin_control).GetTotalAmount(), balance);
+    BOOST_CHECK_EQUAL(AvailableCoins(*wallet).GetTotalAmount(), balance);
+    BOOST_CHECK_EQUAL(ListCoins(*wallet).size(), 1U);
+}
+
 void TestCoinsResult(ListCoinsTest& context, OutputType out_type, CAmount amount,
                      std::map<OutputType, size_t>& expected_coins_sizes)
 {
@@ -574,6 +592,21 @@ BOOST_FIXTURE_TEST_CASE(native_mainnet_output_policy, TestingSetup)
     // Explicit selection remains an override; ReserveDestination above is the
     // final admission guard, including when callers request bech32m explicitly.
     BOOST_CHECK(wallet.TransactionChangeType(OutputType::BECH32M, taproot) == OutputType::BECH32M);
+
+    // Sending to a Taproot address would give the coins to anyone who takes them.
+    for (const auto& recipients : {native_segwit, nested_segwit, legacy}) {
+        BOOST_CHECK(wallet.IsDestinationSupported(recipients.front().dest));
+    }
+    BOOST_CHECK(!wallet.IsDestinationSupported(WitnessV1Taproot{}));
+    const std::string anyone_can_spend{"Taproot is not active on this network. Anyone could spend coins sent to a Taproot address."};
+    const auto taproot_recipient{CreateTransaction(wallet, taproot, /*change_pos=*/std::nullopt, CCoinControl{})};
+    BOOST_REQUIRE(!taproot_recipient);
+    BOOST_CHECK_EQUAL(util::ErrorString(taproot_recipient).original, anyone_can_spend);
+    CCoinControl coin_control;
+    coin_control.destChange = WitnessV1Taproot{};
+    const auto taproot_change{CreateTransaction(wallet, native_segwit, /*change_pos=*/std::nullopt, coin_control)};
+    BOOST_REQUIRE(!taproot_change);
+    BOOST_CHECK_EQUAL(util::ErrorString(taproot_change).original, anyone_can_spend);
     {
         ReserveDestination reserve(&wallet, OutputType::BECH32);
         auto change = reserve.GetReservedDestination(true);
@@ -601,6 +634,7 @@ BOOST_FIXTURE_TEST_CASE(regtest_output_policy_unchanged, RegtestOutputPolicySetu
         wallet.SetupDescriptorScriptPubKeyMans(batch, master);
     }
     BOOST_CHECK(wallet.IsOutputTypeSupported(OutputType::BECH32M));
+    BOOST_CHECK(wallet.IsDestinationSupported(WitnessV1Taproot{}));
     BOOST_CHECK_EQUAL(wallet.GetAllScriptPubKeyMans().size(), 8U);
     BOOST_REQUIRE(wallet.GetScriptPubKeyMan(OutputType::BECH32M, false));
     BOOST_REQUIRE(wallet.GetScriptPubKeyMan(OutputType::BECH32M, true));
@@ -812,6 +846,25 @@ BOOST_FIXTURE_TEST_CASE(CreateWalletWithoutChain, BasicTestingSetup)
     auto wallet = TestCreateWallet(context);
     BOOST_CHECK(wallet);
     WaitForDeleteWallet(std::move(wallet));
+}
+
+BOOST_FIXTURE_TEST_CASE(default_wallet_sends_without_fee_estimate, TestChain100Setup)
+{
+    // Sugarchain blocks usually carry too few transactions for fee estimation. As in
+    // the official client, a wallet with default settings must fall back to a fixed
+    // rate instead of refusing to send.
+    m_args.ForceSetArg("-unsafesqlitesync", "1");
+    WalletContext context;
+    context.args = &m_args;
+    context.chain = m_node.chain.get();
+    auto wallet = TestCreateWallet(context);
+
+    BOOST_CHECK(wallet->m_allow_fallback_fee);
+    FeeCalculation fee_calculation;
+    BOOST_CHECK(GetMinimumFeeRate(*wallet, CCoinControl{}, &fee_calculation) == CFeeRate{20000});
+    BOOST_CHECK(fee_calculation.reason == FeeReason::FALLBACK);
+
+    TestUnloadWallet(std::move(wallet));
 }
 
 BOOST_FIXTURE_TEST_CASE(RemoveTxs, TestChain100Setup)

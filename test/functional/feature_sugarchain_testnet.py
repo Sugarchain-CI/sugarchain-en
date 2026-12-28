@@ -8,7 +8,10 @@ from decimal import Decimal
 from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.segwit_addr import encode_segwit_address
 from test_framework.test_framework import BitcoinTestFramework
-from test_framework.util import assert_equal
+from test_framework.util import (
+    assert_equal,
+    assert_raises_rpc_error,
+)
 
 GENESIS = "14f06e88eec9b21214a1eb54eee3cc03ceaf78ead1b16e40d8a383a5ff3e5e24"
 SUBSIDY = Decimal("42.94967296")
@@ -87,6 +90,11 @@ class SugarchainTestnetTest(BitcoinTestFramework):
 
         self.log.info("Mature the first coinbase and transfer 1 SUGAR across the peer connection")
         self.mine_blocks(miner, COINBASE_MATURITY, mining_address)
+        # Taproot is not active here. Anyone could spend an output to this valid address.
+        taproot_address = encode_segwit_address("tugar", 1, bytes(range(32)))
+        assert miner.validateaddress(taproot_address)["isvalid"]
+        assert_raises_rpc_error(-6, "Taproot is not active on this network", sender.sendtoaddress, taproot_address, TRANSFER_AMOUNT)
+        assert_raises_rpc_error(-5, "Taproot is not active on this network", sender.sendall, [taproot_address])
         txid = sender.sendtoaddress(receive_address, TRANSFER_AMOUNT)
         self.sync_mempools()
         assert txid in peer.getrawmempool()

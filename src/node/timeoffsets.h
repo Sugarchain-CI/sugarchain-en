@@ -24,7 +24,8 @@ private:
     //! Maximum number of timeoffsets stored.
     static constexpr size_t MAX_SIZE{50};
     //! Minimum difference between system and network time for a warning to be raised.
-    static constexpr std::chrono::minutes WARN_THRESHOLD{10};
+    //! Sugarchain rejects headers more than 60 seconds ahead of the local clock.
+    static constexpr std::chrono::minutes WARN_THRESHOLD{1};
 
     mutable Mutex m_mutex;
     /** The observed time differences between our local clock and those of our outbound peers. A

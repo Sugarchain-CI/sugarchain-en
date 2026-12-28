@@ -150,10 +150,12 @@ static_assert(MAX_BLOCKTXN_DEPTH <= MIN_BLOCKS_TO_KEEP, "MAX_BLOCKTXN_DEPTH too 
  *  degree of disordering of blocks on disk (which make reindexing and pruning harder). We'll probably
  *  want to make this a per-peer adaptive value at some point. */
 static const unsigned int BLOCK_DOWNLOAD_WINDOW = 1024;
-/** Block download timeout base, expressed in multiples of the block interval (i.e. 10 min) */
-static constexpr double BLOCK_DOWNLOAD_TIMEOUT_BASE = 1;
-/** Additional block download timeout per parallel downloading peer (i.e. 5 min) */
-static constexpr double BLOCK_DOWNLOAD_TIMEOUT_PER_PEER = 0.5;
+/** Block download timeout base. Transfer time depends on the block size and the link, not on the
+ *  block interval: five seconds would require 6.4 Mbit/s for a full block. The official client
+ *  also keeps Bitcoin's 10 minutes. */
+static constexpr auto BLOCK_DOWNLOAD_TIMEOUT_BASE{10min};
+/** Additional block download timeout per parallel downloading peer */
+static constexpr auto BLOCK_DOWNLOAD_TIMEOUT_PER_PEER{5min};
 /** Maximum number of headers to announce when relaying blocks with headers message.*/
 static const unsigned int MAX_BLOCKS_TO_ANNOUNCE = 8;
 /** Minimum blocks required to signal NODE_NETWORK_LIMITED */
@@ -744,6 +746,13 @@ private:
      * This returns true if a getheaders is actually sent, and false otherwise.
      */
     bool MaybeSendGetHeaders(CNode& pfrom, const CBlockLocator& locator, Peer& peer) EXCLUSIVE_LOCKS_REQUIRED(g_msgproc_mutex);
+
+    /** Return true if a low-work headers sync with this peer is waiting for the
+     * response to its own getheaders. The response to any other getheaders would
+     * not continue the sync, and would throw away all of its progress.
+     */
+    bool LowWorkHeadersSyncInProgress(Peer& peer) const
+        EXCLUSIVE_LOCKS_REQUIRED(g_msgproc_mutex, !peer.m_headers_sync_mutex);
 
     /** Snapshot eligibility before entering chain and transaction lock scopes. */
     bool CanAlignInitialHeadersSync(const CNode& node, Peer& peer) const
@@ -2670,14 +2679,20 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
                                     std::chrono::microseconds* local_proof_time, CNode& pfrom,
                                     PendingPresyncLead& lead)
 {
+    // Are these headers connected to each other? This check is much cheaper than Yespower.
+    if (!CheckHeadersAreContinuous(headers)) {
+        Misbehaving(peer, "non-continuous headers sequence");
+        return false;
+    }
+    // Headers that we already have need no new proof, as in AcceptBlockHeader(). They are all
+    // at the front, because the headers are connected. Without this, a peer could keep the
+    // message handler busy by repeating old headers: the proof cache cannot hold the whole
+    // chain, and never holds a proof that was only loaded from disk.
+    std::span<const CBlockHeader> new_headers{headers};
     if (m_chainparams.GetConsensus().fYespowerSugar) {
         LOCK(cs_main);
-        for (const auto& header : headers) {
-            if (const auto* index{m_chainman.m_blockman.LookupBlockIndex(header.GetHash())}) {
-                // Only live, genuinely checked proof evidence can refill the
-                // bounded cache; disk/TREE status alone cannot authorize this.
-                CacheVerifiedBlockIndexProof(*index, m_chainparams.GetConsensus());
-            }
+        while (!new_headers.empty() && m_chainman.m_blockman.LookupBlockIndex(new_headers.front().GetHash())) {
+            new_headers = new_headers.subspan(1);
         }
     }
     // Do these headers have proof-of-work matching what's claimed?
@@ -2702,19 +2717,13 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
             lead_elapsed = std::chrono::duration_cast<std::chrono::microseconds>(SteadyClock::now() - start);
         };
     }
-    const bool valid{m_header_pow_verifier.Check(headers, m_chainparams.GetConsensus(), established_presync, after_first_proof)};
+    const bool valid{m_header_pow_verifier.Check(new_headers, m_chainparams.GetConsensus(), established_presync, after_first_proof)};
     if (!valid) {
         Misbehaving(peer, "header with invalid proof of work");
         return false;
     }
     if (measure_proof_time) {
         *local_proof_time = std::chrono::duration_cast<std::chrono::microseconds>(SteadyClock::now() - proof_started) - lead_elapsed;
-    }
-
-    // Are these headers connected to each other?
-    if (!CheckHeadersAreContinuous(headers)) {
-        Misbehaving(peer, "non-continuous headers sequence");
-        return false;
     }
     return true;
 }
@@ -2730,6 +2739,13 @@ arith_uint256 PeerManagerImpl::GetAntiDoSWorkThreshold()
         near_chaintip_work = tip->nChainWork - std::min<arith_uint256>(144*GetBlockProof(*tip), tip->nChainWork);
     }
     return std::max(near_chaintip_work, m_chainman.MinimumChainWork());
+}
+
+bool PeerManagerImpl::LowWorkHeadersSyncInProgress(Peer& peer) const
+{
+    // A peer that has stopped responding gets no protection.
+    if (NodeClock::now() - peer.m_last_getheaders_timestamp > CHAIN_SYNC_TIMEOUT) return false;
+    return WITH_LOCK(peer.m_headers_sync_mutex, return peer.m_headers_sync != nullptr);
 }
 
 bool PeerManagerImpl::CanAlignInitialHeadersSync(const CNode& node, Peer& peer) const
@@ -3200,7 +3216,9 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
     // If headers connect, assume that this is in response to any outstanding getheaders
     // request we may have sent, and clear out the time of our last request. Non-connecting
     // headers cannot be a response to a getheaders request.
-    peer.m_last_getheaders_timestamp = {};
+    // A low-work headers sync that continues has already sent its next request, so that
+    // time must stay.
+    if (!have_headers_sync) peer.m_last_getheaders_timestamp = {};
 
     // If the headers we received are already in memory and an ancestor of
     // m_best_header or our tip, skip anti-DoS checks. These headers will not
@@ -3253,7 +3271,10 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
                            state.GetDebugMessage(), pfrom.GetId());
             }
             MaybePunishNodeForBlock(pfrom.GetId(), state, via_compact_block, "invalid header received");
-            return;
+            // The headers before one from the future were accepted. Credit them to this
+            // peer: if our clock is slow, every response ends in such a header, and we
+            // would otherwise never request the blocks that we can already accept.
+            if (state.GetResult() != BlockValidationResult::BLOCK_TIME_FUTURE || pindexLast == nullptr) return;
         }
     }
     assert(pindexLast);
@@ -3263,7 +3284,8 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
     }
 
     // Consider fetching more headers if we are not using our headers-sync mechanism.
-    if (nCount == m_opts.max_headers_result && !have_headers_sync) {
+    // After a header from the future, asking again now would return the same headers.
+    if (processed && nCount == m_opts.max_headers_result && !have_headers_sync) {
         // Headers message had its maximum size; the peer may have more headers.
         if (MaybeSendGetHeaders(pfrom, GetLocator(pindexLast), peer)) {
             LogDebug(BCLog::NET, "more getheaders (%d) to end to peer=%d (startheight:%d)\n",
@@ -3271,7 +3293,7 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
         }
     }
 
-    UpdatePeerStateForReceivedHeaders(pfrom, peer, *pindexLast, received_new_header, nCount == m_opts.max_headers_result);
+    UpdatePeerStateForReceivedHeaders(pfrom, peer, *pindexLast, received_new_header, /*may_have_more_headers=*/!processed || nCount == m_opts.max_headers_result);
 
     // Consider immediately downloading blocks.
     HeadersDirectFetchBlocks(pfrom, peer, *pindexLast);
@@ -4293,6 +4315,7 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
 
         const bool reject_tx_invs{RejectIncomingTxs(pfrom)};
         const bool can_align{!peer.m_inv_triggered_getheaders_before_sync && CanAlignInitialHeadersSync(pfrom, peer)};
+        const bool low_work_headers_sync{LowWorkHeadersSyncInProgress(peer)};
 
         LOCK2(cs_main, m_tx_download_mutex);
 
@@ -4354,8 +4377,10 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             // block to sync with as well, to sync quicker in the case where
             // our initial peer is unresponsive (but less bandwidth than we'd
             // use if we turned on sync with all peers).
+            // Leave a low-work headers sync with this peer alone. It takes hours, while
+            // new blocks arrive every few seconds.
             CNodeState& state{*Assert(State(pfrom.GetId()))};
-            if (state.fSyncStarted || (!peer.m_inv_triggered_getheaders_before_sync && *best_block != m_last_block_inv_triggering_headers_sync)) {
+            if (!low_work_headers_sync && (state.fSyncStarted || (!peer.m_inv_triggered_getheaders_before_sync && *best_block != m_last_block_inv_triggering_headers_sync))) {
                 const auto* start{MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, !state.fSyncStarted && can_align)};
                 if (MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
                     LogDebug(BCLog::NET, "getheaders (%d) %s to peer=%d\n",
@@ -5934,6 +5959,7 @@ bool PeerManagerImpl::SendMessages(CNode& node)
     MaybeSendSendHeaders(node, peer);
 
     const bool can_align_initial_headers{CanAlignInitialHeadersSync(node, peer)};
+    const bool low_work_headers_sync{LowWorkHeadersSyncInProgress(peer)};
     {
         LOCK(cs_main);
 
@@ -5965,7 +5991,7 @@ bool PeerManagerImpl::SendMessages(CNode& node)
             }
         }
 
-        if (!state.fSyncStarted && CanServeBlocks(peer) && !m_chainman.m_blockman.LoadingBlocks()) {
+        if (!state.fSyncStarted && !low_work_headers_sync && CanServeBlocks(peer) && !m_chainman.m_blockman.LoadingBlocks()) {
             // Only actively request headers from a single peer, unless we're close to today.
             if ((nSyncStarted == 0 && sync_blocks_and_headers_from_peer) || m_chainman.m_best_header->Time() > NodeClock::now() - 24h) {
                 const CBlockIndex* pindexStart = m_chainman.m_best_header;
@@ -6281,16 +6307,15 @@ bool PeerManagerImpl::SendMessages(CNode& node)
             }
             return true;
         }
-        // In case there is a block that has been in flight from this peer for block_interval * (1 + 0.5 * N)
-        // (with N the number of peers from which we're downloading validated blocks), disconnect due to timeout.
+        // In case there is a block that has been in flight from this peer for 10 + 5 * N minutes (with N the
+        // number of other peers from which we're downloading validated blocks), disconnect due to timeout.
         // We compensate for other peers to prevent killing off peers due to our own downstream link
         // being saturated. We only count validated in-flight blocks so peers can't advertise non-existing block hashes
         // to unreasonably increase our timeout.
         if (state.vBlocksInFlight.size() > 0) {
             QueuedBlock &queuedBlock = state.vBlocksInFlight.front();
             int nOtherPeersWithValidatedDownloads = m_peers_downloading_from - 1;
-            const auto deadline{state.m_downloading_since + std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::seconds{consensusParams.nPowTargetSpacing} * (BLOCK_DOWNLOAD_TIMEOUT_BASE + BLOCK_DOWNLOAD_TIMEOUT_PER_PEER * nOtherPeersWithValidatedDownloads))};
+            const std::chrono::microseconds deadline{state.m_downloading_since + BLOCK_DOWNLOAD_TIMEOUT_BASE + BLOCK_DOWNLOAD_TIMEOUT_PER_PEER * nOtherPeersWithValidatedDownloads};
             if (current_time > deadline) {
                 // Local message processing may take longer than the download interval.
                 // Give a matching, timely frame at the head of the queue one normal dispatch pass.
@@ -6346,7 +6371,9 @@ bool PeerManagerImpl::SendMessages(CNode& node)
 
         // Check that outbound peers have reasonable chains
         // GetTime() is used by this anti-DoS logic so we can test this using mocktime
-        ConsiderEviction(node, peer, GetTime<std::chrono::seconds>());
+        // The best known block of a peer stays unknown during a low-work headers sync, which
+        // takes much longer than CHAIN_SYNC_TIMEOUT. m_headers_sync_timeout limits it instead.
+        if (!low_work_headers_sync) ConsiderEviction(node, peer, GetTime<std::chrono::seconds>());
 
         //
         // Message: getdata (blocks)

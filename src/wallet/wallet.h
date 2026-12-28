@@ -102,8 +102,9 @@ std::unique_ptr<interfaces::Handler> HandleLoadWallet(WalletContext& context, Lo
 void NotifyWalletLoaded(WalletContext& context, const std::shared_ptr<CWallet>& wallet);
 std::unique_ptr<WalletDatabase> MakeWalletDatabase(const std::string& name, const DatabaseOptions& options, DatabaseStatus& status, bilingual_str& error);
 
-//! -fallbackfee default
-static const CAmount DEFAULT_FALLBACK_FEE = 0;
+//! -fallbackfee default. Blocks usually carry too few transactions for fee estimation,
+//! so sending has to work without an estimate. The official client uses the same rate.
+static const CAmount DEFAULT_FALLBACK_FEE = 20000;
 //! -discardfee default
 static const CAmount DEFAULT_DISCARD_FEE = 10000;
 //! -mintxfee default
@@ -782,6 +783,8 @@ public:
 
     /** Whether the selected network supports generating new destinations of this type. */
     bool IsOutputTypeSupported(OutputType type) const;
+    /** Whether the selected network protects coins that are sent to this destination. */
+    bool IsDestinationSupported(const CTxDestination& dest) const;
 
     util::Result<CTxDestination> GetNewDestination(OutputType type, const std::string& label);
     util::Result<CTxDestination> GetNewChangeDestination(OutputType type);

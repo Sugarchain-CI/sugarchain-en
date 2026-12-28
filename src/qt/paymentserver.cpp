@@ -224,9 +224,11 @@ void PaymentServer::handleURIConnection()
         if (!in.commitTransaction()) return;
         // A connection carries one request, matching the legacy protocol.
         client->disconnect(this);
-        handleURIOrFile(request);
         client->disconnectFromServer();
         client->deleteLater();
+        // Handling the request can open a message box, whose event loop deletes the client.
+        // Queue it, so that nothing on this stack still uses the client by then.
+        QMetaObject::invokeMethod(this, [this, request] { handleURIOrFile(request); }, Qt::QueuedConnection);
     };
     connect(client, &QLocalSocket::readyRead, this, read_request);
     read_request();

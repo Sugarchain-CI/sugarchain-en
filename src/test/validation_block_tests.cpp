@@ -407,4 +407,45 @@ BOOST_FIXTURE_TEST_CASE(mainnet_future_header_boundary, TestingSetup)
     BOOST_CHECK_EQUAL(index->GetBlockHash(), header.GetHash());
 }
 
+BOOST_FIXTURE_TEST_CASE(mainnet_block_version_boundary, TestingSetup)
+{
+    // The official client rejects versions below the BIP9 top bits in every
+    // block after genesis. Accepting such a block would split the chain.
+    BOOST_REQUIRE(Params().GetChainType() == ChainType::MAIN);
+    const auto& consensus{Params().GetConsensus()};
+
+    DataStream stream{std::span{test::data::sugarchain_headers}.first(80)};
+    CBlockHeader header;
+    stream >> header;
+    BOOST_REQUIRE_EQUAL(header.nVersion, VERSIONBITS_TOP_BITS);
+    auto& chainman{*Assert(m_node.chainman)};
+    BOOST_REQUIRE_EQUAL(WITH_LOCK(cs_main, return chainman.ActiveChain().Height()), 0);
+    SetMockTime(std::chrono::seconds{header.nTime});
+
+    for (const int32_t version : {VERSIONBITS_LAST_OLD_BLOCK_VERSION, VERSIONBITS_TOP_BITS - 1}) {
+        BOOST_TEST_CONTEXT("version=" << version) {
+            // Only the version differs from the authentic header. Find a genuine
+            // proof at the minimum difficulty so that no earlier check rejects it.
+            CBlockHeader outdated{header};
+            outdated.nVersion = version;
+            outdated.nNonce = 0;
+            while (!CheckBlockProofOfWork(outdated, consensus, /*cache_result=*/false)) ++outdated.nNonce;
+
+            BlockValidationState state;
+            const CBlockIndex* index{nullptr};
+            BOOST_CHECK(!chainman.ProcessNewBlockHeaders(std::span{&outdated, 1}, true, state, &index));
+            BOOST_CHECK(state.GetResult() == BlockValidationResult::BLOCK_INVALID_HEADER);
+            BOOST_CHECK_EQUAL(state.GetRejectReason(), strprintf("bad-version(0x%08x)", version));
+            BOOST_CHECK(index == nullptr);
+            BOOST_CHECK(WITH_LOCK(cs_main, return chainman.m_blockman.LookupBlockIndex(outdated.GetHash())) == nullptr);
+        }
+    }
+
+    BlockValidationState state;
+    const CBlockIndex* index{nullptr};
+    BOOST_REQUIRE(chainman.ProcessNewBlockHeaders(std::span{&header, 1}, true, state, &index));
+    BOOST_REQUIRE(index != nullptr);
+    BOOST_CHECK_EQUAL(index->nHeight, 1);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

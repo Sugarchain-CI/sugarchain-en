@@ -7,14 +7,25 @@
 #include <node/miner.h>
 #include <node/ibd_download.h>
 #include <node/peerman_args.h>
+#include <node/protocol_version.h>
+#include <net.h>
 #include <net_processing.h>
+#include <netmessagemaker.h>
 #include <pow.h>
+#include <primitives/block.h>
+#include <streams.h>
+#include <test/data/sugarchain_headers.raw.h>
+#include <test/util/net.h>
 #include <test/util/setup_common.h>
 #include <util/chaintype.h>
+#include <util/time.h>
 #include <validation.h>
 
 #include <boost/test/unit_test.hpp>
+#include <chrono>
+#include <cstdint>
 #include <limits>
+#include <vector>
 
 BOOST_FIXTURE_TEST_SUITE(peerman_tests, RegTestingSetup)
 
@@ -223,6 +234,55 @@ BOOST_AUTO_TEST_CASE(connections_desirable_service_flags)
     // Lastly, verify the stale tip checks can disallow limited peers connections after not receiving blocks for a prolonged period.
     SetMockTime(GetTime<std::chrono::seconds>() + std::chrono::seconds{consensus.nPowTargetSpacing * NODE_NETWORK_LIMITED_ALLOW_CONN_BLOCKS + 1});
     BOOST_CHECK(peerman->GetDesirableServiceFlags(peer_flags) == ServiceFlags(NODE_NETWORK | NODE_WITNESS));
+}
+
+// With a slow clock, every headers response ends in a header from the future. The
+// headers before it must still make their blocks available for download.
+BOOST_FIXTURE_TEST_CASE(mainnet_future_header_keeps_accepted_headers_available, TestingSetup)
+{
+    BOOST_REQUIRE(Params().GetChainType() == ChainType::MAIN);
+    BOOST_REQUIRE_EQUAL(Params().GetConsensus().max_future_block_time, 60);
+
+    LOCK(NetEventsInterface::g_msgproc_mutex);
+    DataStream stream{test::data::sugarchain_headers};
+    std::vector<CBlockHeader> headers(9);
+    for (auto& header : headers) stream >> header;
+
+    // Only the last of these authentic headers is more than 60 seconds ahead.
+    const std::chrono::seconds slow_clock{int64_t{headers.back().nTime} - 61};
+    for (size_t i{0}; i + 1 < headers.size(); ++i) {
+        BOOST_REQUIRE_LE(int64_t{headers[i].nTime}, slow_clock.count() + 60);
+    }
+    SetMockTime(slow_clock);
+
+    // NoBan bypasses the minimum chain work requirement for this short chain.
+    CNode peer{0, nullptr, CAddress{}, 0, 0, CService{}, "", ConnectionType::INBOUND, /*inbound_onion=*/false, /*network_key=*/0,
+               CNodeOptions{.permission_flags = NetPermissionFlags::NoBan}};
+    auto& connman{static_cast<ConnmanTestMsg&>(*m_node.connman)};
+    connman.Handshake(peer, /*successfully_connected=*/true, ServiceFlags(NODE_NETWORK | NODE_WITNESS),
+                      NODE_NETWORK, PROTOCOL_VERSION, /*relay_txs=*/true);
+    const auto best_known_height = [&]() EXCLUSIVE_LOCKS_REQUIRED(NetEventsInterface::g_msgproc_mutex) {
+        auto message{NetMsg::Make(NetMsgType::HEADERS)};
+        VectorWriter writer{message.data, 0};
+        WriteCompactSize(writer, headers.size());
+        for (const auto& header : headers) writer << header << uint8_t{0};
+        connman.FlushSendBuffer(peer);
+        BOOST_REQUIRE(connman.ReceiveMsgFrom(peer, std::move(message)));
+        peer.fPauseSend = false;
+        (void)connman.ProcessMessagesOnce(peer);
+        CNodeStateStats stats;
+        BOOST_REQUIRE(m_node.peerman->GetNodeStateStats(peer.GetId(), stats));
+        return stats.nSyncHeight;
+    };
+
+    BOOST_CHECK_EQUAL(best_known_height(), 8);
+    BOOST_CHECK(!peer.fDisconnect);
+
+    // The rejected header is accepted once the clock allows it.
+    SetMockTime(slow_clock + std::chrono::seconds{1});
+    BOOST_CHECK_EQUAL(best_known_height(), 9);
+    BOOST_CHECK(!peer.fDisconnect);
+    m_node.peerman->FinalizeNode(peer);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
