@@ -195,6 +195,20 @@ public:
      */
     CBlockLocator NextHeadersRequestLocator() const;
 
+    /** Locators for all GETHEADERS messages that can be sent now.
+     *
+     * PRESYNC learns from each response what to request next, so this is a single locator.
+     * REDOWNLOAD receives the messages of PRESYNC again. It can have up to max_outstanding
+     * requests on their way, instead of waiting for the response to each of them.
+     *
+     * The result can be empty while responses are outstanding. If the sync fails then, the
+     * caller has to close the connection, because those responses belong to no other request.
+     */
+    std::vector<CBlockLocator> NextRequestLocators(size_t max_outstanding);
+
+    /** Number of requests from NextRequestLocators() in REDOWNLOAD that have no response yet. */
+    size_t OutstandingRedownloads() const { return m_redownload_requested - m_redownload_received; }
+
 protected:
     /** The (secret) offset on the heights for which to create commitments.
      *
@@ -236,6 +250,9 @@ private:
     std::vector<CBlockHeader> PopHeadersReadyForAcceptance();
 
     CBlockLocator ContinuationLocator(const uint256& last_hash) const;
+
+    /** In REDOWNLOAD, count a response and check that the requests after it still continue it. */
+    bool CountRedownload(const uint256& last_hash);
 
 private:
     /** NodeId of the peer (used for log messages) **/
@@ -303,6 +320,18 @@ private:
      * headers still in m_redownloaded_headers.
      */
     bool m_process_all_remaining_headers{false};
+
+    /** Hash of the last header of every message received in PRESYNC, 32 bytes for up to 2,000
+     * headers. REDOWNLOAD uses them to request the same messages again ahead of the responses. */
+    std::vector<uint256> m_message_ends;
+
+    /** False if PRESYNC received more messages than we remember. */
+    bool m_message_ends_complete{true};
+
+    /** Number of messages requested and received again in REDOWNLOAD. Both stay zero if they are
+     * requested one by one. */
+    size_t m_redownload_requested{0};
+    size_t m_redownload_received{0};
 
     /** Current state of our headers sync. */
     State m_download_state{State::PRESYNC};

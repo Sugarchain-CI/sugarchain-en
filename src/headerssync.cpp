@@ -17,6 +17,10 @@
 // CompressedHeader (we should re-calculate parameters if we compress further).
 static_assert(sizeof(CompressedHeader) == 48);
 
+// Bounds the memory for HeadersSyncState::m_message_ends to 2 MiB. Mainnet has about 7 million
+// blocks a year, so this is enough for 131 million headers in full messages.
+static constexpr size_t MAX_MESSAGE_ENDS{65536};
+
 const CBlockIndex& GetInitialHeadersSyncStart(const CBlockIndex& start, const CBlockIndex& best_header, const CChainParams& params,
         const arith_uint256& minimum_chain_work, uint32_t batch_size, bool align_low_work_sync, bool regtest_shared_ibd)
 {
@@ -156,6 +160,8 @@ void HeadersSyncState::Finalize()
     m_redownload_buffer_first_prev_hash.SetNull();
     m_process_all_remaining_headers = false;
     m_current_height = 0;
+    ClearShrink(m_message_ends);
+    m_redownload_requested = m_redownload_received = 0;
 
     m_download_state = State::FINAL;
 }
@@ -180,6 +186,11 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
         // threshold (at which point m_download_state is updated to REDOWNLOAD).
         ret.success = ValidateAndStoreHeadersCommitments(received_headers);
         if (ret.success) {
+            if (m_message_ends.size() < MAX_MESSAGE_ENDS) {
+                m_message_ends.push_back(received_headers.back().GetHash());
+            } else {
+                m_message_ends_complete = false;
+            }
             if (full_headers_message || m_download_state == State::REDOWNLOAD) {
                 // A full headers message means the peer may have more to give us;
                 // also if we just switched to REDOWNLOAD then we need to re-request
@@ -208,6 +219,7 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
                 break;
             }
         }
+        if (ret.success) ret.success = CountRedownload(received_headers.back().GetHash());
 
         if (ret.success) {
             // Return any headers that are ready for acceptance.
@@ -433,4 +445,31 @@ CBlockLocator HeadersSyncState::NextHeadersRequestLocator() const
     if (m_download_state == State::FINAL) return {};
 
     return ContinuationLocator(m_download_state == State::PRESYNC ? m_last_header_received.GetHash() : m_redownload_buffer_last_hash);
+}
+
+std::vector<CBlockLocator> HeadersSyncState::NextRequestLocators(size_t max_outstanding)
+{
+    // Start to request ahead only at the beginning of the second pass.
+    const bool can_start{m_download_state == State::REDOWNLOAD && max_outstanding > 1 && m_message_ends_complete &&
+        m_redownload_buffer_last_hash == m_chain_start.GetBlockHash()};
+    const bool all_repeated{m_redownload_received >= m_message_ends.size()};
+    if (m_redownload_requested == 0 ? !can_start : all_repeated) return {NextHeadersRequestLocator()};
+
+    std::vector<CBlockLocator> locators;
+    while (m_redownload_requested < m_message_ends.size() && OutstandingRedownloads() < max_outstanding) {
+        // A message starts where the message before it ends.
+        locators.push_back(ContinuationLocator(m_redownload_requested == 0 ? m_chain_start.GetBlockHash() : m_message_ends[m_redownload_requested - 1]));
+        ++m_redownload_requested;
+    }
+    return locators;
+}
+
+bool HeadersSyncState::CountRedownload(const uint256& last_hash)
+{
+    if (m_redownload_received >= m_redownload_requested) return true; // Not requested ahead.
+    const size_t message{m_redownload_received++};
+    // No request follows the last message. It can be longer than before if the chain has grown.
+    if (message + 1 == m_message_ends.size() || last_hash == m_message_ends[message]) return true;
+    LogDebug(BCLog::NET, "Initial headers sync aborted with peer=%d: different headers message at height=%i (redownload phase)\n", m_id, m_redownload_buffer_last_height);
+    return false;
 }
