@@ -762,8 +762,11 @@ public:
      *
      * Returns std::nullopt if the processing queue is empty, or a pair
      * consisting of the message and a bool that indicates if the processing
-     * queue has more entries. */
-    std::optional<std::pair<CNetMessage, bool>> PollMessage()
+     * queue has more entries.
+     *
+     * @param[in] only_blocks  Take the next block, even if other messages arrived before it.
+     *                         Without a block, act as if the queue was empty. */
+    std::optional<std::pair<CNetMessage, bool>> PollMessage(bool only_blocks = false)
         EXCLUSIVE_LOCKS_REQUIRED(!m_msg_process_queue_mutex);
 
     /** Is the next completed transport message a block frame with this 80-byte header, received by the deadline? */

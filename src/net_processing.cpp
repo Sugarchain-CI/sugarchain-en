@@ -59,6 +59,7 @@
 #include <uint256.h>
 #include <util/check.h>
 #include <util/strencodings.h>
+#include <util/threadpool.h>
 #include <util/time.h>
 #include <util/trace.h>
 #include <validation.h>
@@ -428,6 +429,16 @@ struct Peer {
     /** Time of the last getheaders message to this peer */
     NodeClock::time_point m_last_getheaders_timestamp GUARDED_BY(NetEventsInterface::g_msgproc_mutex){};
 
+    /** A headers message that waits until its proofs have been checked in the background. */
+    struct WaitingHeaders {
+        CNetMessage message;
+        std::shared_ptr<const std::atomic<bool>> checked;
+    };
+    /** While this is set, only blocks from this peer are processed. */
+    std::optional<WaitingHeaders> m_waiting_headers GUARDED_BY(NetEventsInterface::g_msgproc_mutex);
+    /** Whether this or another peer has already been asked for the headers after the waiting message. */
+    bool m_next_headers_requested GUARDED_BY(NetEventsInterface::g_msgproc_mutex){false};
+
     /** Protects m_headers_sync **/
     Mutex m_headers_sync_mutex;
     /** Headers-sync state for this peer (eg for initial sync, or syncing large
@@ -540,6 +551,7 @@ public:
     PeerManagerImpl(CConnman& connman, AddrMan& addrman,
                     BanMan* banman, ChainstateManager& chainman,
                     CTxMemPool& pool, node::Warnings& warnings, Options opts);
+    ~PeerManagerImpl() override { m_skip_headers_checks = true; }
 
     /** Overridden from CValidationInterface. */
     void ActiveTipChange(const CBlockIndex& new_tip, bool) override
@@ -696,6 +708,10 @@ private:
                              PendingPresyncLead& lead) EXCLUSIVE_LOCKS_REQUIRED(g_msgproc_mutex, !peer.m_headers_sync_mutex);
     /** Calculate an anti-DoS work threshold for headers chains */
     arith_uint256 GetAntiDoSWorkThreshold();
+    /** While old headers are being downloaded, check the proofs of a full message in the background and
+     *  request the headers after it, so that blocks can be processed in the meantime.
+     *  @return whether the message was moved to peer.m_waiting_headers */
+    bool MaybeCheckHeadersInBackground(CNode& node, Peer& peer, CNetMessage& msg) EXCLUSIVE_LOCKS_REQUIRED(!peer.m_headers_sync_mutex, g_msgproc_mutex);
     /** Deal with state tracking and headers sync for peers that send
      * non-connecting headers (this can happen due to BIP 130 headers
      * announcements for blocks interacting with the 2hr (MAX_FUTURE_BLOCK_TIME) rule). */
@@ -743,6 +759,9 @@ private:
     /** Return true if the given header is an ancestor of
      *  m_chainman.m_best_header or our current tip */
     bool IsAncestorOfBestHeaderOrTip(const CBlockIndex* header) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
+    /** Whether IBD is still downloading headers that are older than a day. Meanwhile, every peer
+     *  announces a new block every few seconds, and none of these blocks connect. */
+    bool IsDownloadingOldHeaders() const EXCLUSIVE_LOCKS_REQUIRED(cs_main);
 
     /** Request further headers from this peer with a given locator.
      * We don't issue a getheaders message if we have a recent one outstanding.
@@ -842,6 +861,11 @@ private:
 
     const Options m_opts;
     HeaderPoWVerifier m_header_pow_verifier;
+    /** The last header of the most recent background check, and whether that check has finished. */
+    std::pair<uint256, std::shared_ptr<const std::atomic<bool>>> m_last_headers_check GUARDED_BY(g_msgproc_mutex);
+    std::atomic<bool> m_skip_headers_checks{false};
+    /** One thread that waits for the workers of m_header_pow_verifier. It starts with the first check. */
+    ThreadPool m_headers_check_pool{"headers"};
 
     bool RejectIncomingTxs(const CNode& peer) const;
 
@@ -875,7 +899,8 @@ private:
     /** Number of nodes with fSyncStarted. */
     int nSyncStarted GUARDED_BY(cs_main) = 0;
 
-    /** Hash of the last block we received via INV */
+    /** Hash of the last announced block that made us ask one more peer for headers. Announcements
+     *  by headers only count while old headers are being downloaded. */
     uint256 m_last_block_inv_triggering_headers_sync GUARDED_BY(g_msgproc_mutex){};
 
     /**
@@ -2726,6 +2751,71 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
     return true;
 }
 
+bool PeerManagerImpl::MaybeCheckHeadersInBackground(CNode& node, Peer& peer, CNetMessage& msg)
+{
+    // Only a full message is worth it. Its proofs keep all workers busy for about a second or longer.
+    constexpr size_t full_size{GetSizeOfCompactSize(MAX_HEADERS_RESULTS) + MAX_HEADERS_RESULTS * size_t{81}};
+    if (msg.m_type != NetMsgType::HEADERS || msg.m_recv.size() != full_size || m_opts.max_headers_result != MAX_HEADERS_RESULTS ||
+        m_chainman.m_blockman.LoadingBlocks() || !WITH_LOCK(cs_main, return IsDownloadingOldHeaders())) return false;
+    // Before the chain has enough work, there are no blocks to process.
+    if (WITH_LOCK(peer.m_headers_sync_mutex, return peer.m_headers_sync != nullptr)) return false;
+
+    std::vector<CBlockHeader> headers(MAX_HEADERS_RESULTS);
+    try {
+        SpanReader reader{std::span<const std::byte>{msg.m_recv.data(), msg.m_recv.size()}};
+        if (ReadCompactSize(reader) != headers.size()) return false;
+        for (auto& header : headers) {
+            reader >> header;
+            ReadCompactSize(reader); // Ignore the transaction count, as ProcessMessage() does.
+        }
+    } catch (const std::ios_base::failure&) {
+        return false; // ProcessMessages() reports it.
+    }
+    // Leave everything that needs no proofs, or that will be refused, to the normal processing.
+    if (!CheckHeadersAreContinuous(headers)) return false;
+    const uint256 last_hash{headers.back().GetHash()};
+    const auto threshold{GetAntiDoSWorkThreshold()};
+    CBlockLocator locator;
+    {
+        LOCK(cs_main);
+        const CBlockIndex* previous{m_chainman.m_blockman.LookupBlockIndex(headers.front().hashPrevBlock)};
+        if (!previous || m_chainman.m_blockman.LookupBlockIndex(last_hash) ||
+            previous->nChainWork + CalculateClaimedHeadersWork(headers) < threshold) return false;
+        locator = GetLocator(previous);
+    }
+
+    if (m_last_headers_check.second && m_last_headers_check.first == last_hash) {
+        // Another peer has sent the same headers. It continues, and one check is enough for both.
+        peer.m_last_getheaders_timestamp = {};
+    } else {
+        const auto checked{std::make_shared<std::atomic<bool>>(false)};
+        if (m_headers_check_pool.WorkersCount() == 0) m_headers_check_pool.Start(1);
+        // The result only goes to the proof cache, where the normal processing finds it. An invalid
+        // proof is not cached, so that the normal processing finds it again and punishes the peer.
+        const auto submitted{m_headers_check_pool.Submit([this, headers = std::move(headers), checked] {
+            if (!m_skip_headers_checks) {
+                try {
+                    (void)m_header_pow_verifier.Check(headers, m_chainparams.GetConsensus());
+                } catch (const std::exception& e) {
+                    LogDebug(BCLog::NET, "Background check of headers failed: %s\n", e.what());
+                }
+            }
+            *checked = true;
+            m_connman.WakeMessageHandler();
+        })};
+        if (!Assume(submitted.has_value())) return false;
+        m_last_headers_check = {last_hash, checked};
+
+        // Let the peer send the next headers in the meantime.
+        locator.vHave.insert(locator.vHave.begin(), last_hash);
+        MakeAndPushMessage(node, NetMsgType::GETHEADERS, locator, uint256());
+        peer.m_last_getheaders_timestamp = NodeClock::now();
+    }
+    peer.m_next_headers_requested = true;
+    peer.m_waiting_headers = Peer::WaitingHeaders{std::move(msg), m_last_headers_check.second};
+    return true;
+}
+
 arith_uint256 PeerManagerImpl::GetAntiDoSWorkThreshold()
 {
     arith_uint256 near_chaintip_work = 0;
@@ -2773,9 +2863,22 @@ void PeerManagerImpl::HandleUnconnectingHeaders(CNode& pfrom, Peer& peer,
         const std::vector<CBlockHeader>& headers)
 {
     // Try to fill in the missing headers.
+    const uint256 announced_block{headers.back().GetHash()};
     const bool can_align{CanAlignInitialHeadersSync(pfrom, peer)};
-    const CBlockIndex* start{WITH_LOCK(cs_main, return MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, can_align))};
-    if (MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
+    const CBlockIndex* start{nullptr};
+    // While old headers are being downloaded, every announced block adds at most one peer to that
+    // download, because all of them would send the same headers. A peer without a known chain is
+    // always asked: no blocks can be requested from it before.
+    bool one_peer_per_block{false};
+    {
+        LOCK(cs_main);
+        start = MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, can_align);
+        const auto* best_known{Assert(State(pfrom.GetId()))->pindexBestKnownBlock};
+        one_peer_per_block = IsDownloadingOldHeaders() && best_known && best_known->nChainWork >= m_chainman.MinimumChainWork();
+    }
+    if ((!one_peer_per_block || announced_block != m_last_block_inv_triggering_headers_sync) &&
+        MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
+        if (one_peer_per_block) m_last_block_inv_triggering_headers_sync = announced_block;
         LogDebug(BCLog::NET, "received header %s: missing prev block %s, sending getheaders (%d) to end (peer=%d)\n",
             headers[0].GetHash().ToString(),
             headers[0].hashPrevBlock.ToString(),
@@ -2786,7 +2889,7 @@ void PeerManagerImpl::HandleUnconnectingHeaders(CNode& pfrom, Peer& peer,
     // Set hashLastUnknownBlock for this peer, so that if we
     // eventually get the headers - even from a different peer -
     // we can use this peer to download.
-    WITH_LOCK(cs_main, UpdateBlockAvailability(pfrom.GetId(), headers.back().GetHash()));
+    WITH_LOCK(cs_main, UpdateBlockAvailability(pfrom.GetId(), announced_block));
 }
 
 bool PeerManagerImpl::CheckHeadersAreContinuous(const std::vector<CBlockHeader>& headers) const
@@ -2976,6 +3079,12 @@ bool PeerManagerImpl::IsAncestorOfBestHeaderOrTip(const CBlockIndex* header)
     return false;
 }
 
+bool PeerManagerImpl::IsDownloadingOldHeaders() const
+{
+    return node::UseSharedIbdPolicy(m_chainparams.GetChainType(), m_opts.regtest_shared_ibd) &&
+        m_chainman.IsInitialBlockDownload() && m_chainman.m_best_header->Time() < NodeClock::now() - 24h;
+}
+
 bool PeerManagerImpl::MaybeSendGetHeaders(CNode& pfrom, const CBlockLocator& locator, Peer& peer)
 {
     const auto current_time = NodeClock::now();
@@ -3162,6 +3271,7 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
         peer.m_headers_sync_timeout > 0us && peer.m_headers_sync_timeout < std::chrono::microseconds::max()};
     auto* proof_timer{measure_local_proofs ? &local_proof_time : nullptr};
     PendingPresyncLead lead{pfrom};
+    const bool next_headers_requested{std::exchange(peer.m_next_headers_requested, false)};
     if (!CheckHeadersPoW(headers, peer, proof_timer, pfrom, lead)) {
         if (lead.locator) LogDebug(BCLog::NET, "PRESYNC lead discarded: peer=%d\n", pfrom.GetId());
         // Misbehaving() calls are handled within CheckHeadersPoW(), so we can
@@ -3224,18 +3334,21 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
     // request we may have sent, and clear out the time of our last request. Non-connecting
     // headers cannot be a response to a getheaders request.
     // A low-work headers sync that continues has already sent its next request, so that
-    // time must stay.
-    if (!have_headers_sync) peer.m_last_getheaders_timestamp = {};
+    // time must stay. The same applies after a check in the background.
+    if (!have_headers_sync && !next_headers_requested) peer.m_last_getheaders_timestamp = {};
 
     // If the headers we received are already in memory and an ancestor of
     // m_best_header or our tip, skip anti-DoS checks. These headers will not
     // use any more memory (and we are not leaking information that could be
     // used to fingerprint us).
     const CBlockIndex *last_received_header{nullptr};
+    bool repeats_old_headers{false};
     {
         LOCK(cs_main);
         last_received_header = m_chainman.m_blockman.LookupBlockIndex(headers.back().GetHash());
-        already_validated_work = already_validated_work || IsAncestorOfBestHeaderOrTip(last_received_header);
+        const bool in_best_chain{IsAncestorOfBestHeaderOrTip(last_received_header)};
+        already_validated_work = already_validated_work || in_best_chain;
+        repeats_old_headers = in_best_chain && IsDownloadingOldHeaders();
     }
 
     // If our peer has NetPermissionFlags::NoBan privileges, then bypass our
@@ -3292,7 +3405,9 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
 
     // Consider fetching more headers if we are not using our headers-sync mechanism.
     // After a header from the future, asking again now would return the same headers.
-    if (processed && nCount == m_opts.max_headers_result && !have_headers_sync) {
+    // If another peer has already sent the same old headers, leave the rest to that peer. Should it
+    // stop, the next announced block adds another one, see HandleUnconnectingHeaders().
+    if (processed && nCount == m_opts.max_headers_result && !have_headers_sync && !repeats_old_headers && !next_headers_requested) {
         // Headers message had its maximum size; the peer may have more headers.
         if (MaybeSendGetHeaders(pfrom, GetLocator(pindexLast), peer)) {
             LogDebug(BCLog::NET, "more getheaders (%d) to end to peer=%d (startheight:%d)\n",
@@ -5446,7 +5561,16 @@ bool PeerManagerImpl::ProcessMessages(CNode& node, std::atomic<bool>& interruptM
     // Don't bother if send buffer is too full to respond anyway
     if (node.fPauseSend) return false;
 
-    auto poll_result{node.PollMessage()};
+    std::optional<std::pair<CNetMessage, bool>> poll_result;
+    const bool headers_checked{peer.m_waiting_headers && *peer.m_waiting_headers->checked};
+    if (headers_checked) {
+        poll_result.emplace(std::move(peer.m_waiting_headers->message), /*more messages=*/true);
+        peer.m_waiting_headers.reset();
+    } else {
+        // The blocks that we have requested do not depend on headers that are still being checked.
+        // All other messages keep their order.
+        poll_result = node.PollMessage(/*only_blocks=*/peer.m_waiting_headers.has_value());
+    }
     if (!poll_result) {
         // No message to process
         return false;
@@ -5454,6 +5578,7 @@ bool PeerManagerImpl::ProcessMessages(CNode& node, std::atomic<bool>& interruptM
 
     CNetMessage& msg{poll_result->first};
     bool fMoreWork = poll_result->second;
+    if (!headers_checked && MaybeCheckHeadersInBackground(node, peer, msg)) return true;
 
     TRACEPOINT(net, inbound_message,
         node.GetId(),
