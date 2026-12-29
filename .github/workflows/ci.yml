@@ -729,6 +729,26 @@ jobs:
             fallback-runner: 'ubuntu-latest'
             timeout-minutes: 360
             file-env: './ci/test/00_setup_env_native_fuzz_with_msan.sh'
+            replay-args: '--exclude=p2p_headers_presync'
+
+          # On the slower GitHub runners, this corpus alone takes more than four hours.
+          - name: 'MSan, fuzz (header pre-sync 1/2)'
+            warp-runner: 'warp-ubuntu-latest-x64-8x'
+            fallback-runner: 'ubuntu-latest'
+            timeout-minutes: 360
+            file-env: './ci/test/00_setup_env_native_fuzz_with_msan.sh'
+            replay-args: 'p2p_headers_presync'
+            replay-shard: '1/2'
+            cache-restore-only: true
+
+          - name: 'MSan, fuzz (header pre-sync 2/2)'
+            warp-runner: 'warp-ubuntu-latest-x64-8x'
+            fallback-runner: 'ubuntu-latest'
+            timeout-minutes: 360
+            file-env: './ci/test/00_setup_env_native_fuzz_with_msan.sh'
+            replay-args: 'p2p_headers_presync'
+            replay-shard: '2/2'
+            cache-restore-only: true
 
           - name: 'MSan'
             warp-runner: 'warp-ubuntu-latest-x64-16x'
