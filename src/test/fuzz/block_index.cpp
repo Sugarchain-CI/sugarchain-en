@@ -97,12 +97,12 @@ FUZZ_TARGET(block_index, .init = init_block_index)
     // the others. The inserter below also supplies that entry as its parent;
     // reconstruct the header exactly as the loader will before fixing its PoW.
     // Retain all fuzzed fields except the nonce needed by the existing fuzz
-    // proof predicate. Native mainnet headers use Yespower, not their block ID.
+    // proof predicate. It does not calculate Yespower for mainnet headers.
     const auto& params{Params().GetConsensus()};
     assert(params.fYespowerSugar);
     auto stored_header{blocks.back()->GetBlockHeader()};
     stored_header.hashPrevBlock = g_block_hash;
-    while (!CheckProofOfWork(stored_header.GetPoWHash(), stored_header.nBits, params)) {
+    while (!CheckProofOfWork(stored_header.GetHash(), stored_header.nBits, params)) {
         stored_header.nNonce = stored_header.nNonce == std::numeric_limits<uint32_t>::max() ? 0 : stored_header.nNonce + 1;
     }
     blocks.back()->nNonce = stored_header.nNonce;

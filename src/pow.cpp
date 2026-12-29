@@ -609,8 +609,9 @@ uint256 GetYespowerEvidenceDigest(const CBlockHeader& header, const Consensus::P
 bool CheckBlockProofOfWork(const CBlockHeader& header, const Consensus::Params& params, bool cache_result)
 {
     if (!DeriveTarget(header.nBits, params.powLimit)) return false;
+    // Fuzz tests only look at one bit of the hash, so they do not need the expensive one.
     if (!params.fYespowerSugar || EnableFuzzDeterminism()) {
-        return CheckProofOfWork(params.fYespowerSugar ? header.GetPoWHash() : header.GetHash(), header.nBits, params);
+        return CheckProofOfWork(header.GetHash(), header.nBits, params);
     }
     auto& cache{VerificationCache()};
     const auto entry{cache.Entry(header)};
