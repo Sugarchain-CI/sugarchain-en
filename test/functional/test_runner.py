@@ -293,6 +293,7 @@ BASE_SCRIPTS = [
     'p2p_sugarchain_header_pow.py',
     'p2p_shared_ibd.py',
     'p2p_headers_redownload_ahead.py',
+    'p2p_headers_sync_peers.py',
     'p2p_ibd_headers_one_peer.py',
     'p2p_ibd_blocks_during_headers.py',
     'p2p_low_work_headers_sync.py',

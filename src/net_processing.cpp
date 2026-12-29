@@ -105,6 +105,9 @@ static constexpr bool NATIVE_IBD_PRESYNC{false};
 #endif
 /** How long to wait for a peer to respond to a getheaders request */
 static constexpr auto HEADERS_RESPONSE_TIME{2min};
+/** Number of peers in a low-work headers sync at the same time, as long as their headers arrive without a
+ *  break. Each of them sends the whole chain once or twice, about 3 GB each time on mainnet. */
+static constexpr size_t MAX_LOW_WORK_HEADERS_SYNCS{3};
 /** Getheaders messages on their way to one peer in the second pass of a low-work headers sync. A
  *  response has about 160 kB, so all of them fit into the default receive buffer of a peer. */
 static constexpr size_t MAX_REDOWNLOAD_REQUESTS{8};
@@ -902,6 +905,11 @@ private:
 
     /** Number of nodes with fSyncStarted. */
     int nSyncStarted GUARDED_BY(cs_main) = 0;
+
+    /** When headers were last processed for a low-work headers sync. */
+    NodeClock::time_point m_last_low_work_headers GUARDED_BY(g_msgproc_mutex){};
+    /** Whether enough peers take part in low-work headers syncs, and they keep us busy. */
+    bool HaveEnoughLowWorkHeadersSyncs() EXCLUSIVE_LOCKS_REQUIRED(!m_headers_presync_mutex, g_msgproc_mutex);
 
     /** Hash of the last announced block that made us ask one more peer for headers. Announcements
      *  by headers only count while old headers are being downloaded. */
@@ -3012,6 +3020,7 @@ bool PeerManagerImpl::IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfro
         }
 
         if (result.success) {
+            m_last_low_work_headers = NodeClock::now();
             // We only overwrite the headers passed in if processing was
             // successful.
             headers.swap(result.pow_validated_headers);
@@ -3069,6 +3078,15 @@ bool PeerManagerImpl::TryLowWorkHeadersSync(Peer& peer, CNode& pfrom, const CBlo
     }
 
     return false;
+}
+
+bool PeerManagerImpl::HaveEnoughLowWorkHeadersSyncs()
+{
+    // Without this policy, blocks are announced too rarely to replace a slow peer soon.
+    if (!node::UseSharedIbdPolicy(m_chainparams.GetChainType(), m_opts.regtest_shared_ibd)) return false;
+    // A break shows that the peers are too slow for us, so another one can help.
+    if (NodeClock::now() - m_last_low_work_headers >= 1s) return false;
+    return WITH_LOCK(m_headers_presync_mutex, return m_headers_presync_stats.size() >= MAX_LOW_WORK_HEADERS_SYNCS);
 }
 
 bool PeerManagerImpl::MaybeEndLowWorkHeadersSync(CNode& pfrom, Peer& peer, const uint256& last_header)
@@ -4469,6 +4487,7 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
         const bool reject_tx_invs{RejectIncomingTxs(pfrom)};
         const bool can_align{!peer.m_inv_triggered_getheaders_before_sync && CanAlignInitialHeadersSync(pfrom, peer)};
         const bool low_work_headers_sync{LowWorkHeadersSyncInProgress(peer)};
+        const bool enough_headers_syncs{HaveEnoughLowWorkHeadersSyncs()};
 
         LOCK2(cs_main, m_tx_download_mutex);
 
@@ -4531,9 +4550,10 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             // our initial peer is unresponsive (but less bandwidth than we'd
             // use if we turned on sync with all peers).
             // Leave a low-work headers sync with this peer alone. It takes hours, while
-            // new blocks arrive every few seconds.
+            // new blocks arrive every few seconds. For the same reason, all peers would soon
+            // take part in it, so limit their number.
             CNodeState& state{*Assert(State(pfrom.GetId()))};
-            if (!low_work_headers_sync && (state.fSyncStarted || (!peer.m_inv_triggered_getheaders_before_sync && *best_block != m_last_block_inv_triggering_headers_sync))) {
+            if (!low_work_headers_sync && (state.fSyncStarted || (!peer.m_inv_triggered_getheaders_before_sync && !enough_headers_syncs && *best_block != m_last_block_inv_triggering_headers_sync))) {
                 const auto* start{MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, !state.fSyncStarted && can_align)};
                 if (MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
                     LogDebug(BCLog::NET, "getheaders (%d) %s to peer=%d\n",
