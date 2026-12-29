@@ -46,7 +46,7 @@ class P2PStaller(P2PDataStore):
 
 
 class P2PIBDStallingTest(BitcoinTestFramework):
-    download_window = 4096
+    download_window = 16384
 
     def send_header_chunks(self, peer, headers):
         # The internal IBD window still uses ordinary, bounded headers messages.
@@ -56,6 +56,8 @@ class P2PIBDStallingTest(BitcoinTestFramework):
     def set_test_params(self):
         self.setup_clean_chain = True
         self.num_nodes = 1
+        # Checking the whole index after each of the many blocks is too slow.
+        self.extra_args = [["-checkblockindex=1000"]]
 
     def run_test(self):
         NUM_BLOCKS = self.download_window + 1

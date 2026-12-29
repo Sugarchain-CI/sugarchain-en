@@ -51,10 +51,10 @@ static const unsigned int MAX_CMPCTBLOCKS_INFLIGHT_PER_BLOCK = 3;
  *  less than this number, we reached its tip. Changing this value is a protocol upgrade. */
 static const unsigned int MAX_HEADERS_RESULTS = 2000;
 static constexpr int DEFAULT_IBD_BLOCK_REQUEST_LIMIT{16};
-static constexpr int MAX_IBD_BLOCK_REQUEST_LIMIT{128};
+static constexpr int MAX_IBD_BLOCK_REQUEST_LIMIT{2048};
 /** IBD-only lookahead; the per-peer inflight request budget remains independent.
- * See doc/ibd-download-window.md for the 1024/4096 comparisons and RSS costs. */
-static constexpr int IBD_BLOCK_DOWNLOAD_WINDOW{4096};
+ * See doc/ibd-download-window.md for the comparisons and RSS costs. */
+static constexpr int IBD_BLOCK_DOWNLOAD_WINDOW{16384};
 
 struct CNodeStateStats {
     int nSyncHeight = -1;

@@ -84,6 +84,8 @@ class BlockDownloadBenchmark(BitcoinTestFramework):
         parser.add_argument('--latency-ms', type=float, default=50)
         parser.add_argument('--peer-service-ms', type=float, action='append', default=[],
                             help='repeat once per peer; serial service cost per block (default 0)')
+        parser.add_argument('--peer-latency-ms', type=float, action='append', default=[],
+                            help='repeat once per peer; replaces --latency-ms')
         parser.add_argument('--expected-inflight', type=int, default=16)
         parser.add_argument('--node-arg', action='append', default=[])
         parser.add_argument('--near-tip', action='store_true', help='exercise transition out of IBD')
@@ -106,7 +108,9 @@ class BlockDownloadBenchmark(BitcoinTestFramework):
         assert 0 <= opt.latency_ms <= 1000 and opt.expected_inflight >= 1
         assert 0 <= opt.padding_bytes <= 900000
         services = opt.peer_service_ms or [0] * opt.peers
-        assert len(services) == opt.peers and all(0 <= value <= 100 for value in services)
+        assert len(services) == opt.peers and all(0 <= value <= 200 for value in services)
+        latencies = opt.peer_latency_ms or [opt.latency_ms] * opt.peers
+        assert len(latencies) == opt.peers and all(0 <= value <= 1000 for value in latencies)
         assert not opt.result.exists()
         node = self.nodes[0]
         assert_equal(node.getpeerinfo(), [])
@@ -122,7 +126,7 @@ class BlockDownloadBenchmark(BitcoinTestFramework):
             tip = block.hash_int
             blocks.append(block)
         store = {block.hash_int: block for block in blocks}
-        peers = [node.add_outbound_p2p_connection(DelayedPeer(store, opt.latency_ms / 1000, services[i] / 1000),
+        peers = [node.add_outbound_p2p_connection(DelayedPeer(store, latencies[i] / 1000, services[i] / 1000),
                  p2p_idx=i, connection_type='outbound-full-relay') for i in range(opt.peers)]
         cpu_start = process_cpu(node.process.pid)
         python_start = time.process_time()
@@ -155,7 +159,7 @@ class BlockDownloadBenchmark(BitcoinTestFramework):
                 assert all(size <= 16 for peer in peers for size in peer.batch_sizes[1:])
         assert_equal(node.getblockchaininfo()['initialblockdownload'], not opt.near_tip)
         result = {'proxy': 'localhost_regtest_block_download', 'blocks': opt.blocks,
-                  'peers': opt.peers, 'response_delay_ms': opt.latency_ms,
+                  'peers': opt.peers, 'response_delay_ms': latencies,
                   'peer_service_ms': services,
                   'seconds': seconds, 'blocks_per_second': opt.blocks / seconds,
                   'node_cpu_seconds': node_cpu, 'harness_cpu_seconds': python_cpu,
