@@ -743,6 +743,9 @@ private:
     /** Return true if the given header is an ancestor of
      *  m_chainman.m_best_header or our current tip */
     bool IsAncestorOfBestHeaderOrTip(const CBlockIndex* header) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
+    /** Whether IBD is still downloading headers that are older than a day. Meanwhile, every peer
+     *  announces a new block every few seconds, and none of these blocks connect. */
+    bool IsDownloadingOldHeaders() const EXCLUSIVE_LOCKS_REQUIRED(cs_main);
 
     /** Request further headers from this peer with a given locator.
      * We don't issue a getheaders message if we have a recent one outstanding.
@@ -875,7 +878,8 @@ private:
     /** Number of nodes with fSyncStarted. */
     int nSyncStarted GUARDED_BY(cs_main) = 0;
 
-    /** Hash of the last block we received via INV */
+    /** Hash of the last announced block that made us ask one more peer for headers. Announcements
+     *  by headers only count while old headers are being downloaded. */
     uint256 m_last_block_inv_triggering_headers_sync GUARDED_BY(g_msgproc_mutex){};
 
     /**
@@ -2773,9 +2777,22 @@ void PeerManagerImpl::HandleUnconnectingHeaders(CNode& pfrom, Peer& peer,
         const std::vector<CBlockHeader>& headers)
 {
     // Try to fill in the missing headers.
+    const uint256 announced_block{headers.back().GetHash()};
     const bool can_align{CanAlignInitialHeadersSync(pfrom, peer)};
-    const CBlockIndex* start{WITH_LOCK(cs_main, return MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, can_align))};
-    if (MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
+    const CBlockIndex* start{nullptr};
+    // While old headers are being downloaded, every announced block adds at most one peer to that
+    // download, because all of them would send the same headers. A peer without a known chain is
+    // always asked: no blocks can be requested from it before.
+    bool one_peer_per_block{false};
+    {
+        LOCK(cs_main);
+        start = MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, can_align);
+        const auto* best_known{Assert(State(pfrom.GetId()))->pindexBestKnownBlock};
+        one_peer_per_block = IsDownloadingOldHeaders() && best_known && best_known->nChainWork >= m_chainman.MinimumChainWork();
+    }
+    if ((!one_peer_per_block || announced_block != m_last_block_inv_triggering_headers_sync) &&
+        MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
+        if (one_peer_per_block) m_last_block_inv_triggering_headers_sync = announced_block;
         LogDebug(BCLog::NET, "received header %s: missing prev block %s, sending getheaders (%d) to end (peer=%d)\n",
             headers[0].GetHash().ToString(),
             headers[0].hashPrevBlock.ToString(),
@@ -2786,7 +2803,7 @@ void PeerManagerImpl::HandleUnconnectingHeaders(CNode& pfrom, Peer& peer,
     // Set hashLastUnknownBlock for this peer, so that if we
     // eventually get the headers - even from a different peer -
     // we can use this peer to download.
-    WITH_LOCK(cs_main, UpdateBlockAvailability(pfrom.GetId(), headers.back().GetHash()));
+    WITH_LOCK(cs_main, UpdateBlockAvailability(pfrom.GetId(), announced_block));
 }
 
 bool PeerManagerImpl::CheckHeadersAreContinuous(const std::vector<CBlockHeader>& headers) const
@@ -2974,6 +2991,12 @@ bool PeerManagerImpl::IsAncestorOfBestHeaderOrTip(const CBlockIndex* header)
         return true;
     }
     return false;
+}
+
+bool PeerManagerImpl::IsDownloadingOldHeaders() const
+{
+    return node::UseSharedIbdPolicy(m_chainparams.GetChainType(), m_opts.regtest_shared_ibd) &&
+        m_chainman.IsInitialBlockDownload() && m_chainman.m_best_header->Time() < NodeClock::now() - 24h;
 }
 
 bool PeerManagerImpl::MaybeSendGetHeaders(CNode& pfrom, const CBlockLocator& locator, Peer& peer)
@@ -3232,10 +3255,13 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
     // use any more memory (and we are not leaking information that could be
     // used to fingerprint us).
     const CBlockIndex *last_received_header{nullptr};
+    bool repeats_old_headers{false};
     {
         LOCK(cs_main);
         last_received_header = m_chainman.m_blockman.LookupBlockIndex(headers.back().GetHash());
-        already_validated_work = already_validated_work || IsAncestorOfBestHeaderOrTip(last_received_header);
+        const bool in_best_chain{IsAncestorOfBestHeaderOrTip(last_received_header)};
+        already_validated_work = already_validated_work || in_best_chain;
+        repeats_old_headers = in_best_chain && IsDownloadingOldHeaders();
     }
 
     // If our peer has NetPermissionFlags::NoBan privileges, then bypass our
@@ -3292,7 +3318,9 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
 
     // Consider fetching more headers if we are not using our headers-sync mechanism.
     // After a header from the future, asking again now would return the same headers.
-    if (processed && nCount == m_opts.max_headers_result && !have_headers_sync) {
+    // If another peer has already sent the same old headers, leave the rest to that peer. Should it
+    // stop, the next announced block adds another one, see HandleUnconnectingHeaders().
+    if (processed && nCount == m_opts.max_headers_result && !have_headers_sync && !repeats_old_headers) {
         // Headers message had its maximum size; the peer may have more headers.
         if (MaybeSendGetHeaders(pfrom, GetLocator(pindexLast), peer)) {
             LogDebug(BCLog::NET, "more getheaders (%d) to end to peer=%d (startheight:%d)\n",
