@@ -129,6 +129,8 @@ static const unsigned int MAX_INV_SZ = 50000;
 static const unsigned int MAX_GETDATA_SZ = 1000;
 /** Number of blocks that can be requested at any given time from a single peer. */
 static const int MAX_BLOCKS_IN_TRANSIT_PER_PEER = 16;
+/** Fewest blocks to request from a slow peer at a time during IBD, when the limit adapts to its speed. */
+static constexpr int MIN_IBD_BLOCK_REQUEST_LIMIT{4};
 /** Default time during which a peer must stall block download progress before being disconnected.
  * the actual timeout is increased temporarily if peers are disconnected for hitting the timeout */
 static constexpr auto BLOCK_STALLING_TIMEOUT_DEFAULT{2s};
@@ -228,6 +230,8 @@ struct QueuedBlock {
     std::unique_ptr<PartiallyDownloadedBlock> partialBlock;
     /** Allow one dispatch pass for a timely full block already in the processing queue. */
     bool timeout_deferred{false};
+    /** When the block was requested. */
+    std::chrono::microseconds requested{GetTime<std::chrono::microseconds>()};
 };
 
 /**
@@ -475,7 +479,7 @@ struct CNodeState {
     std::list<QueuedBlock> vBlocksInFlight;
     //! When the first entry in vBlocksInFlight started downloading. Don't care when vBlocksInFlight is empty.
     std::chrono::microseconds m_downloading_since{0us};
-    node::IBDBlockDelivery m_ibd_delivery;
+    node::IBDBlockDelivery m_ibd_delivery{MAX_BLOCKS_IN_TRANSIT_PER_PEER};
     //! Whether we consider this a preferred download peer.
     bool fPreferredDownload{false};
     /** Whether this peer wants invs or cmpctblocks (when possible) for block announcements. */
@@ -1293,7 +1297,6 @@ bool PeerManagerImpl::BlockRequested(NodeId nodeid, const CBlockIndex& block, st
     if (state->vBlocksInFlight.size() == 1) {
         // We're starting a block download (batch) from this peer.
         state->m_downloading_since = GetTime<std::chrono::microseconds>();
-        state->m_ibd_delivery.Started(state->m_downloading_since.count());
         m_peers_downloading_from++;
     }
     auto itInFlight = mapBlocksInFlight.insert(std::make_pair(hash, std::make_pair(nodeid, it)));
@@ -5044,11 +5047,14 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             // need it even when it's not a candidate for a new best tip.
             forceProcessing = IsBlockRequested(hash);
             if (m_opts.ibd_block_request_limit > MAX_BLOCKS_IN_TRANSIT_PER_PEER && m_chainman.IsInitialBlockDownload()) {
-                const auto range{mapBlocksInFlight.equal_range(hash)};
-                if (std::any_of(range.first, range.second, [&](const auto& request) { return request.second.first == pfrom.GetId(); })) {
+                const auto [begin, end]{mapBlocksInFlight.equal_range(hash)};
+                const auto request{std::find_if(begin, end, [&](const auto& entry) { return entry.second.first == pfrom.GetId(); })};
+                if (request != end) {
                     auto& state{*Assert(State(pfrom.GetId()))};
-                    // Sample consumption, not socket timestamps shared by coalesced messages.
-                    state.m_ibd_delivery.Received(GetTime<std::chrono::microseconds>().count(), state.vBlocksInFlight.size() > 1);
+                    // Leave out the time in our own queue. Checking the proofs of a headers message can
+                    // stop the message handler for a second, which says nothing about the peer.
+                    state.m_ibd_delivery.Received(time_received - request->second.second->requested, state.vBlocksInFlight.size(),
+                                                  MIN_IBD_BLOCK_REQUEST_LIMIT, m_opts.ibd_block_request_limit);
                 }
             }
             RemoveBlockRequest(hash, pfrom.GetId());
@@ -6347,8 +6353,15 @@ bool PeerManagerImpl::SendMessages(CNode& node)
         // Message: getdata (blocks)
         //
         std::vector<CInv> vGetData;
-        const int inflight_limit{m_chainman.IsInitialBlockDownload() ? state.m_ibd_delivery.Limit(MAX_BLOCKS_IN_TRANSIT_PER_PEER, std::clamp(m_opts.ibd_block_request_limit, MAX_BLOCKS_IN_TRANSIT_PER_PEER, MAX_IBD_BLOCK_REQUEST_LIMIT)) : MAX_BLOCKS_IN_TRANSIT_PER_PEER};
-        if (CanServeBlocks(peer) && ((sync_blocks_and_headers_from_peer && !IsLimitedPeer(peer)) || !m_chainman.IsInitialBlockDownload()) && state.vBlocksInFlight.size() < size_t(inflight_limit)) {
+        const bool ibd{m_chainman.IsInitialBlockDownload()};
+        int inflight_limit{MAX_BLOCKS_IN_TRANSIT_PER_PEER};
+        int refill_level{inflight_limit - 1}; // Request more blocks at or below this number.
+        if (ibd && m_opts.ibd_block_request_limit > MAX_BLOCKS_IN_TRANSIT_PER_PEER) {
+            inflight_limit = state.m_ibd_delivery.Limit(MIN_IBD_BLOCK_REQUEST_LIMIT, m_opts.ibd_block_request_limit);
+            // Every search walks over the blocks of the download window, so request several at a time.
+            refill_level = inflight_limit * 3 / 4;
+        }
+        if (CanServeBlocks(peer) && ((sync_blocks_and_headers_from_peer && !IsLimitedPeer(peer)) || !ibd) && state.vBlocksInFlight.size() <= size_t(refill_level)) {
             std::vector<const CBlockIndex*> vToDownload;
             NodeId staller = -1;
             auto get_inflight_budget = [&state, inflight_limit]() {

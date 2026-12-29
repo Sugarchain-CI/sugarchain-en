@@ -6,49 +6,48 @@
 
 #include <algorithm>
 #include <cassert>
+#include <chrono>
 #include <cstdint>
 
 namespace node {
-/** Delivery-rate hint only: never changes validation, the download window or hard limits. */
+/** How long a requested block should wait at a peer behind the peer's earlier requests. This keeps
+ *  the peer busy during short interruptions. See doc/ibd-download-window.md for the comparisons. */
+static constexpr std::chrono::seconds IBD_QUEUE_TIME_TARGET{1};
+
+/**
+ * Number of blocks to request from one peer at a time during initial sync.
+ *
+ * The time between the request and the arrival of a block shows whether the peer keeps up. The
+ * number grows while blocks arrive promptly, and shrinks while they wait too long behind earlier
+ * requests. A fast or distant peer gets enough requests to stay busy. A slow peer gets few, because
+ * the download window cannot move past a block that is still missing.
+ *
+ * This is only a scheduling hint. It never changes validation, the window or disconnections.
+ */
 class IBDBlockDelivery
 {
-    int64_t m_last_us{0};
-    int64_t m_interval_us{0};
-    int64_t m_started_us{0};
-    int64_t m_latency_us{0};
+    double m_limit;
+    std::chrono::microseconds m_shortest_wait{std::chrono::microseconds::max()};
 
 public:
-    void Started(int64_t now_us)
-    {
-        m_started_us = std::max<int64_t>(0, now_us);
-        m_last_us = 0; // The previous queue may have been cancelled, not delivered.
-    }
+    explicit IBDBlockDelivery(int initial) : m_limit{static_cast<double>(initial)} {}
 
-    void Received(int64_t now_us, bool more_pending)
-    {
-        if (m_started_us > 0) {
-            if (now_us > m_started_us) m_latency_us = std::min<int64_t>(now_us - m_started_us, 60'000'000);
-            m_started_us = 0;
-        }
-        if (m_last_us > 0 && now_us > m_last_us) {
-            // Bound arithmetic and smooth bursty arrivals. Ignore nonpositive
-            // deltas; mock/system-clock changes must not create infinite rates.
-            const auto interval{std::min<int64_t>(now_us - m_last_us, 60'000'000)};
-            m_interval_us = m_interval_us ? m_interval_us + (interval - m_interval_us) / 8 : interval;
-        }
-        // Do not count an idle period with no outstanding work as peer slowness.
-        m_last_us = more_pending ? std::max<int64_t>(0, now_us) : 0;
-    }
-
-    int Limit(int minimum, int maximum) const
+    /** @param[in] waited       time since this block was requested
+     *  @param[in] outstanding  requested blocks of this peer, including this one */
+    void Received(std::chrono::microseconds waited, int64_t outstanding, int minimum, int maximum)
     {
         assert(minimum > 0 && maximum >= minimum);
-        // Cover first-response latency plus 250ms of observed service work.
-        // Both the upstream floor and the configured resource ceiling remain.
-        // Before measurements, preserve the existing configured request budget.
-        if (!m_interval_us) return maximum;
-        return std::clamp<int64_t>((m_latency_us + 250'000) / m_interval_us, minimum, maximum);
+        if (waited.count() < 0) return; // The clock was set back.
+        m_shortest_wait = std::min(m_shortest_wait, waited);
+        const double queued{std::chrono::duration<double>{waited - m_shortest_wait} / IBD_QUEUE_TIME_TARGET};
+        // Prompt answers to a short queue do not show that the peer could handle a longer one.
+        if (queued < 1 && outstanding <= m_limit / 2) return;
+        // Up to a quarter more per round trip. Late blocks reduce the number faster the longer they wait.
+        m_limit += std::max(-1.0, (1 - queued) / 4);
+        m_limit = std::clamp<double>(m_limit, minimum, maximum);
     }
+
+    int Limit(int minimum, int maximum) const { return std::clamp(static_cast<int>(m_limit), minimum, maximum); }
 };
 } // namespace node
 
