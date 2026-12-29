@@ -926,6 +926,30 @@ a supplier too, even while its PRESYNC state remained active. Therefore stale
 PRESYNC alone does not prove a peer is unable to supply blocks. No production
 presync bypass or peer-state reset is added on that hypothesis.
 
+### Blocks beside the last headers
+
+Above the minimum chain work, a new node downloads the last 8.7 million headers and
+the first blocks at the same time. On 2026-12-29, the network log of a Windows node
+(Ryzen 9 5950X, nine peers) showed why few blocks arrived in this stage:
+
+- Every peer sent every headers message. The peers announce a block every five
+  seconds, none of these blocks connect, and the node answered each announcement
+  with a request for the headers after its best header.
+- The message handler waited for the proofs of each message of 2000 headers. Within
+  1.27 seconds, it processed blocks for about 0.15 seconds.
+
+One peer now downloads the old headers, and the proofs of a full message are checked
+in the background. The same node continued its synchronization with different
+programs, and some peers changed at each restart:
+
+| Program | Heights of the blocks | Blocks/s | Headers/s |
+|---|---:|---:|---:|
+| Before | 9,758 to 72,678 | 148 | 1236 |
+| Only the background check, and other changes to the block download | 715,389 to 1,105,611 | 491 | 1572 |
+| Both changes, and the same other changes | 1,366,877 to 3,785,772 | 2953 | 1350 |
+
+This is one observation of one node on a small network, not a controlled comparison.
+
 ### Delivery-aware opt-in request budget
 
 For `-maxibdblocksinflight` above 16, preserve the configured initial budget,

@@ -739,8 +739,6 @@ bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Conse
         }
         return std::ranges::all_of(headers, [&](const auto& header) { return CheckBlockProofOfWork(header, params); });
     }
-    std::unique_lock<std::mutex> call_lock;
-    if (m_impl) call_lock = std::unique_lock{m_impl->caller_mutex};
     if (headers.empty()) return true;
     auto& cache{VerificationCache()};
     if (established_presync) {
@@ -753,9 +751,7 @@ bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Conse
         }
         if (cache.ContainsBatch(cache.BatchEntry(headers))) return true;
     }
-    // An invalid first header must not cause speculative work for the message.
-    if (!CheckBlockProofOfWork(headers.front(), params)) return false;
-    if (headers.size() == 1) return true;
+    if (headers.size() == 1) return CheckBlockProofOfWork(headers.front(), params); // Needs no worker.
     bool all_cached{true};
     for (const auto& header : headers) {
         if (!DeriveTarget(header.nBits, params.powLimit)) return false;
@@ -764,6 +760,11 @@ bool HeaderPoWVerifier::Check(std::span<const CBlockHeader> headers, const Conse
     if (all_cached) return true; // Preserve the ordinary warm-cache fast path.
     const auto entry{cache.BatchEntry(headers)};
     if (cache.RestoreBatch(entry, headers)) return true;
+    // Wait for the workers only now. Another caller can keep them busy for seconds.
+    std::unique_lock<std::mutex> call_lock;
+    if (m_impl) call_lock = std::unique_lock{m_impl->caller_mutex};
+    // An invalid first header must not cause speculative work for the message.
+    if (!CheckBlockProofOfWork(headers.front(), params)) return false;
     if (after_first_proof) after_first_proof();
     headers = headers.subspan(1);
     if (!m_impl) {

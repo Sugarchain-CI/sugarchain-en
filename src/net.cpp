@@ -4112,18 +4112,22 @@ void CNode::MarkReceivedMsgsForProcessing()
     fPauseRecv = m_msg_process_queue_size > m_recv_flood_size;
 }
 
-std::optional<std::pair<CNetMessage, bool>> CNode::PollMessage()
+std::optional<std::pair<CNetMessage, bool>> CNode::PollMessage(bool only_blocks)
 {
     LOCK(m_msg_process_queue_mutex);
-    if (m_msg_process_queue.empty()) return std::nullopt;
+    const auto next = [&]() EXCLUSIVE_LOCKS_REQUIRED(m_msg_process_queue_mutex) {
+        return only_blocks ? std::ranges::find(m_msg_process_queue, NetMsgType::BLOCK, &CNetMessage::m_type) : m_msg_process_queue.begin();
+    };
+    const auto it{next()};
+    if (it == m_msg_process_queue.end()) return std::nullopt;
 
     std::list<CNetMessage> msgs;
     // Just take one message
-    msgs.splice(msgs.begin(), m_msg_process_queue, m_msg_process_queue.begin());
+    msgs.splice(msgs.begin(), m_msg_process_queue, it);
     m_msg_process_queue_size -= msgs.front().GetMemoryUsage();
     fPauseRecv = m_msg_process_queue_size > m_recv_flood_size;
 
-    return std::make_pair(std::move(msgs.front()), !m_msg_process_queue.empty());
+    return std::make_pair(std::move(msgs.front()), next() != m_msg_process_queue.end());
 }
 
 bool CNode::HasNextBlockMessage(std::span<const std::byte> header, std::chrono::microseconds deadline)
