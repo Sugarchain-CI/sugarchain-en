@@ -185,9 +185,63 @@ public:
 
 BOOST_FIXTURE_TEST_SUITE(versionbits_tests, BasicTestingSetup)
 
+namespace {
+//! Mainnet with another first height for warnings about unknown version bits.
+class WarningHeightParams : public CChainParams
+{
+public:
+    explicit WarningHeightParams(const Consensus::Params& mainnet, int height)
+    {
+        m_chain_type = ChainType::MAIN;
+        consensus = mainnet;
+        consensus.MinBIP9WarningHeight = height;
+    }
+};
+} // namespace
+
+BOOST_AUTO_TEST_CASE(unknown_warning_first_height)
+{
+    constexpr int period{2016};
+    constexpr int threshold{1815};
+    // The blocks below this height do not count, and a period starts before it.
+    constexpr int first_height{100 * period + 10};
+    const WarningHeightParams params{CreateChainParams(m_args, ChainType::MAIN)->GetConsensus(), first_height};
+
+    // The chain starts with the last block of an older period. A walk to its predecessors would fail.
+    constexpr int start{100 * period - 1};
+    constexpr int count{3 * period + 1};
+    auto blocks{std::make_unique<CBlockIndex[]>(count)};
+    for (int i{0}; i < count; ++i) {
+        auto& block{blocks[i]};
+        block.nHeight = start + i;
+        block.nTime = 1560000000 + 5 * i;
+        block.pprev = i ? &blocks[i - 1] : nullptr;
+        block.nVersion = VERSIONBITS_TOP_BITS;
+        // Bit 0 reaches the threshold only with blocks below the first height, bit 1 without them.
+        const int in_period{(block.nHeight - 100 * period) % period};
+        if (block.nHeight < 101 * period && in_period >= 0) {
+            if (in_period < threshold) block.nVersion |= 1 << 0;
+            if (in_period >= first_height - 100 * period && in_period < first_height - 100 * period + threshold) block.nVersion |= 1 << 1;
+        }
+    }
+    for (const bool share_counts : {false, true}) {
+        VersionBitsCache cache;
+        const auto check{[&](int height) { return cache.CheckUnknownActivations(&blocks[height - start], params, share_counts); }};
+        using Result = std::vector<std::pair<int, bool>>;
+        BOOST_CHECK(check(start) == Result{});
+        BOOST_CHECK(check(101 * period - 2) == Result{});
+        BOOST_CHECK(check(101 * period - 1) == Result({{1, /*active=*/false}}));
+        BOOST_CHECK(check(102 * period - 1) == Result({{1, /*active=*/true}}));
+        // The same without the states of the older periods.
+        cache.Clear();
+        BOOST_CHECK(check(start + count - 1) == Result({{1, /*active=*/true}}));
+        BOOST_CHECK(VersionBitsCache{}.CheckUnknownActivations(&blocks[count - 1], params, share_counts) == Result({{1, /*active=*/true}}));
+    }
+}
+
 BOOST_AUTO_TEST_CASE(unknown_warning_shared_counts)
 {
-    const auto params = CreateChainParams(m_args, ChainType::MAIN);
+    const auto params{std::make_unique<const WarningHeightParams>(CreateChainParams(m_args, ChainType::MAIN)->GetConsensus(), 0)};
     constexpr int period{2016};
     constexpr int count{period * 5};
     auto blocks = std::make_unique<CBlockIndex[]>(count);

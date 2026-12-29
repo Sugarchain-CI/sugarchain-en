@@ -98,7 +98,8 @@ public:
         consensus.BIP66Height = 0;
         consensus.CSVHeight = 0;
         consensus.SegwitHeight = 0;
-        consensus.MinBIP9WarningHeight = 0;
+        // No unknown version bit was locked in or active at this height.
+        consensus.MinBIP9WarningHeight = 46'000'000;
         consensus.enforce_taproot_on_all_blocks = false;
         consensus.max_future_block_time = 60;
         consensus.fYespowerSugar = true;

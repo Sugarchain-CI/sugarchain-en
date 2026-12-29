@@ -36,6 +36,8 @@ protected:
     virtual int MinActivationHeight() const { return 0; }
     virtual int Period() const =0;
     virtual int Threshold() const =0;
+    /** No block below this height satisfies Condition(). */
+    virtual int FirstSignalHeight() const { return 0; }
     virtual int CountSignals(const CBlockIndex* pindex) const;
 
 public:
