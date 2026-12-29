@@ -620,10 +620,16 @@ bool CheckBlockProofOfWork(const CBlockHeader& header, const Consensus::Params& 
     return true;
 }
 
-void CacheVerifiedBlockIndexProof(const CBlockIndex& index, const Consensus::Params& params)
+bool IsBlockProofCached(const CBlockHeader& header)
+{
+    auto& cache{VerificationCache()};
+    return cache.Contains(cache.Entry(header));
+}
+
+void CacheVerifiedBlockIndexProof(const CBlockIndex& index, const Consensus::Params& params, bool stored_evidence)
 {
     AssertLockHeld(cs_main);
-    if (!params.fYespowerSugar || EnableFuzzDeterminism() || !index.m_checked_yespower || !index.phashBlock) return;
+    if (!params.fYespowerSugar || EnableFuzzDeterminism() || !(index.m_checked_yespower || stored_evidence) || !index.phashBlock) return;
     const auto header{index.GetBlockHeader()};
     if (header.GetHash() != index.GetBlockHash() || !DeriveTarget(header.nBits, params.powLimit)) return;
     auto& cache{VerificationCache()};
