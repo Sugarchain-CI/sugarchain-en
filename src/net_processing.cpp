@@ -756,6 +756,10 @@ private:
                                std::vector<CBlockHeader>& headers)
         EXCLUSIVE_LOCKS_REQUIRED(!peer.m_headers_sync_mutex, !m_peer_mutex, !m_headers_presync_mutex, g_msgproc_mutex);
 
+    /** End the low-work headers sync with this peer if its last header is already part of a best header
+     *  chain with enough work, and request the headers after our best header instead.
+     *  @return whether there was such a sync */
+    bool MaybeEndLowWorkHeadersSync(CNode& pfrom, Peer& peer, const uint256& last_header) EXCLUSIVE_LOCKS_REQUIRED(!peer.m_headers_sync_mutex, !m_headers_presync_mutex, g_msgproc_mutex);
     /** Return true if the given header is an ancestor of
      *  m_chainman.m_best_header or our current tip */
     bool IsAncestorOfBestHeaderOrTip(const CBlockIndex* header) EXCLUSIVE_LOCKS_REQUIRED(cs_main);
@@ -3067,6 +3071,28 @@ bool PeerManagerImpl::TryLowWorkHeadersSync(Peer& peer, CNode& pfrom, const CBlo
     return false;
 }
 
+bool PeerManagerImpl::MaybeEndLowWorkHeadersSync(CNode& pfrom, Peer& peer, const uint256& last_header)
+{
+    const CBlockIndex* best_header{nullptr};
+    {
+        LOCK(cs_main);
+        best_header = m_chainman.m_best_header;
+        if (best_header->nChainWork < m_chainman.MinimumChainWork() ||
+            !IsAncestorOfBestHeaderOrTip(m_chainman.m_blockman.LookupBlockIndex(last_header))) return false;
+    }
+    {
+        LOCK(peer.m_headers_sync_mutex);
+        if (!peer.m_headers_sync) return false;
+        peer.m_headers_sync.reset();
+    }
+    WITH_LOCK(m_headers_presync_mutex, m_headers_presync_stats.erase(pfrom.GetId()));
+    LogDebug(BCLog::NET, "Low-work headers sync ended, because its headers are known now, peer=%d\n", pfrom.GetId());
+    // Responses to earlier requests can still arrive. They only have known headers.
+    peer.m_last_getheaders_timestamp = {};
+    MaybeSendGetHeaders(pfrom, GetLocator(best_header), peer);
+    return true;
+}
+
 bool PeerManagerImpl::IsAncestorOfBestHeaderOrTip(const CBlockIndex* header)
 {
     if (header == nullptr) {
@@ -3261,6 +3287,11 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
         peer.m_last_getheaders_timestamp = {};
         return;
     }
+
+    // Another peer may have completed its low-work headers sync of the same chain. This peer does not
+    // have to send all of these headers again, twice, before blocks can be requested from it. Its
+    // message is not used, so it needs no checks.
+    if (MaybeEndLowWorkHeadersSync(pfrom, peer, headers.back().GetHash())) return;
 
     // Before we do any processing, make sure these pass basic sanity checks.
     // We'll rely on headers having valid proof-of-work further down, as an
