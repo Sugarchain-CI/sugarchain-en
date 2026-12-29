@@ -44,8 +44,8 @@ static std::pair<int, std::chrono::microseconds> SimulateIBDDelivery(std::chrono
 BOOST_AUTO_TEST_CASE(ibd_delivery_limit_follows_the_speed_of_the_peer)
 {
     // Fast peers get the maximum, also when they are far away.
-    BOOST_CHECK_EQUAL(SimulateIBDDelivery(/*service=*/100us, /*latency=*/40ms, /*maximum=*/512).first, 512);
-    BOOST_CHECK_EQUAL(SimulateIBDDelivery(/*service=*/100us, /*latency=*/300ms, /*maximum=*/512).first, 512);
+    BOOST_CHECK_EQUAL(SimulateIBDDelivery(/*service=*/100us, /*latency=*/40ms, /*maximum=*/2048).first, 2048);
+    BOOST_CHECK_EQUAL(SimulateIBDDelivery(/*service=*/100us, /*latency=*/300ms, /*maximum=*/2048).first, 2048);
     BOOST_CHECK_EQUAL(SimulateIBDDelivery(/*service=*/100us, /*latency=*/40ms, /*maximum=*/64).first, 64);
     {
         // 300 ms of travel need 43 requests to keep a peer busy that delivers a block every 7 ms.

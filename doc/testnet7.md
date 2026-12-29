@@ -26,7 +26,7 @@ The functional test starts two isolated nodes with the default chain-work policy
 
 Testnet7 shares the bounded initial-block-download policies used on mainnet. They are the same on all platforms. Explicit argument overrides, peer permissions, proof validation and timeout caps are retained.
 
-- Automatic per-peer IBD request limits are 64 with at least 4 GiB RAM and 128 with at least 8 GiB. The default for less memory and for 32-bit builds remains 16; `-maxibdblocksinflight` overrides the automatic selection within the existing bounds.
+- Automatic per-peer IBD request limits are 1024 with at least 4 GiB RAM and 2048 with at least 8 GiB. The default for less memory and for 32-bit builds remains 16; `-maxibdblocksinflight` overrides the automatic selection within the existing bounds.
 - Eligible initial header synchronization can align its starting batch, overlap a subsequent header request with local Yespower checking, and account for bounded local proof time when evaluating peer deadlines.
 - An already timely, matching full block at the head of the receive queue gets the same single dispatch opportunity before an IBD download timeout disconnects its peer. This does not extend permission, proof or repeated-deferral limits.
 

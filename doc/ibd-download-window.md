@@ -4,7 +4,7 @@
 
 ## Current behavior: no new user option
 
-IBD uses an internal 4096-block lookahead. **There is no `-maxibddownloadwindow` option.** The earlier opt-in implementation and startup instructions are superseded. Remove that argument if it was copied into a startup command. Rebuild/restart is required to run the new implementation; this work did not restart or reconfigure the operating node.
+IBD uses an internal 16384-block lookahead (4096 until December 2026). **There is no `-maxibddownloadwindow` option.** The earlier opt-in implementation and startup instructions are superseded. Remove that argument if it was copied into a startup command. Rebuild/restart is required to run the new implementation; this work did not restart or reconfigure the operating node.
 
 Existing resource and concurrency controls keep their meanings. The comparison used fixed settings:
 
@@ -12,15 +12,57 @@ Existing resource and concurrency controls keep their meanings. The comparison u
 -parpow=8 -maxpowcache=2048 -maxibdblocksinflight=128 -dbcache=4096
 ```
 
-No additional tuning option is needed. These controls are not a hard cap on whole-process RSS/CPU. The 4096 value is height lookahead beyond the peer's last common linked block, not a global request count or byte limit. Per-peer inflight remains independent and capped at 128; outside IBD the existing 1024-block lookahead remains unchanged. Faster peers can continue useful requests while earlier blocks from slower peers are outstanding.
+No additional tuning option is needed. These controls are not a hard cap on whole-process RSS/CPU. The value is height lookahead beyond the peer's last common linked block, not a global request count or byte limit. Per-peer inflight remains independent and capped at 2048; outside IBD the existing 1024-block lookahead remains unchanged. Faster peers can continue useful requests while earlier blocks from slower peers are outstanding.
 
 PoW, chainwork, proof-failure bounds, evidence reuse, DB formats and durability semantics are unchanged. This does not directly accelerate presync or Yespower computation.
 
 ## Default per-peer request ceiling
 
-During Mainnet and Testnet7 IBD, the default is a ceiling of 64 with at least 4 GiB of detected physical RAM and 128 with at least 8 GiB. Lower or undetected RAM and 32-bit builds use 16. Other networks default to 16. An explicit `-maxibdblocksinflight` value still takes precedence and is clamped to 16–128. The delivery controller adapts within 16 and the selected ceiling. Outside IBD the per-peer limit stays at 16.
+During Mainnet and Testnet7 IBD, the default is a ceiling of 1024 with at least 4 GiB of detected physical RAM and 2048 with at least 8 GiB. Lower or undetected RAM and 32-bit builds use 16. Other networks default to 16. An explicit `-maxibdblocksinflight` value still takes precedence and is clamped to 16–2048. With a ceiling above 16, a new peer starts with 16 requests. The number then follows the arrival times of its blocks, between 4 and the ceiling. Outside IBD the per-peer limit stays at 16.
 
-Outstanding requests track block references. They do not reserve receive buffers per block. The per-connection receive-queue pause threshold (5,000,000 bytes by default), individual message size limits, stall timeouts and 4096-block IBD lookahead still apply. The pause threshold is backpressure rather than a strict memory cap. Complete messages can be queued above that threshold before reads pause, and transport and validation use additional memory. Higher ceilings may increase live buffering, disk activity and peak RSS during IBD.
+Outstanding requests track block references. They do not reserve receive buffers per block. The per-connection receive-queue pause threshold (5,000,000 bytes by default), individual message size limits, stall timeouts and the IBD lookahead still apply. The pause threshold is backpressure rather than a strict memory cap. Complete messages can be queued above that threshold before reads pause, and transport and validation use additional memory. Higher ceilings may increase live buffering, disk activity and peak RSS during IBD.
+
+## Peers of very different speed
+
+On 2026-12-29, 12 nodes of the public network accepted connections. A small client requested the same early blocks from each of them once:
+
+| Peer | Ping | Blocks/s with 128 requests | Blocks/s with 512 requests |
+|---|---:|---:|---:|
+| 0.16.5.2 | 36 ms | 3297–4146 | 9152 |
+| Umami 25.0.0 | 200 ms | 141–594 | 1480 |
+| Seven 0.16.3 nodes | 175–314 ms | 119–211 | not measured |
+| En 31.1.2 | 92 ms | 68–97 | 116 |
+| 0.16.3.34 | 131 ms | 51 | not measured |
+| 0.16.3.34 | 400–756 ms | 5–8 | not measured |
+
+The slowest peer held at least 16 requests, which took it two seconds or more. The 4096-block window could not move past them, so the fast peers had nothing to do for most of that time. The limit of 128 requests also kept the fast peers below their speed.
+
+Now the time from the request to the arrival of each block controls the number of requests. A peer gets more while its blocks wait less than one second behind its earlier requests, and fewer when they wait longer. The node refills a peer's queue when a quarter of it is free, because every search for missing blocks walks over the window.
+
+The following times are for 99,999 coinbase-only regtest blocks from ten local peers that imitate the measured latencies and speeds (one of each kind above, and five of the 0.16.3 group). Local message processing is included, Yespower and the Internet are not:
+
+| Version | Time | Blocks/s |
+|---|---:|---:|
+| Window of 4096, up to 128 requests (three runs) | 65.0–65.1 s | 1535–1539 |
+| Number of requests by arrival time, queue of 250 ms | 31.9 s | 3138 |
+| … and a window of 16384 | 28.7 s | 3490 |
+| … and up to 256 requests | 20.4 s | 4896 |
+| … and up to 512 requests (three runs) | 16.1–16.9 s | 5915–6195 |
+| … and a queue of one second and up to 2048 requests (three runs) | 16.3–16.7 s | 5998–6131 |
+
+With up to 512 requests, a window of 8192 took 17.8–19.0 s and one of 32768 took 15.8–16.4 s. The last version used 15.6–16.0 s of CPU time instead of 28.6–29.6 s. Its peak RSS was 146 MiB, before 125–127 MiB. Without the two fast peers, 60,000 blocks took 48.5 s instead of 62.0 s.
+
+### Settings on the public network
+
+The peers of the model answer without interruptions. On 2026-12-29, a Windows node (Ryzen 9 5950X) changed its settings every 70 seconds while it downloaded the blocks 10.2 to 12.6 million, without a restart. The first 25 seconds after every change do not count. The node had seven to nine peers. The fastest node of the first table was not among them. Mean and range of six periods each, in an alternating order:
+
+| Queue | Requests per peer | Window | Blocks/s |
+|---|---|---|---:|
+| 250 ms | up to 512 | 16384 | 1826 (1609–1924) |
+| 1 s | up to 2048 | 16384 | 2292 (1687–2677) |
+| 1 s | up to 2048 | 32768 | 2232 (2081–2423) |
+
+A longer queue keeps a peer busy when single messages are late. Most of the gain came from the Umami node, which is 200 ms away. The larger window made no clear difference, so it stays at 16384.
 
 ## No-option comparison
 

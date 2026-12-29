@@ -39,9 +39,9 @@ BOOST_AUTO_TEST_CASE(ibd_request_budget_defaults_to_ram_policy)
     constexpr uint64_t eight_gib{8ULL << 30};
     const ArgsManager args;
     for (const auto& [total_ram, expected] : std::vector<std::pair<uint64_t, int>>{
-             {0, 16}, {four_gib - 1, 16}, {four_gib, 64},
-             {eight_gib - 1, 64}, {eight_gib, 128},
-             {std::numeric_limits<uint64_t>::max(), 128}}) {
+             {0, 16}, {four_gib - 1, 16}, {four_gib, 1024},
+             {eight_gib - 1, 1024}, {eight_gib, 2048},
+             {std::numeric_limits<uint64_t>::max(), 2048}}) {
         for (const auto chain : {ChainType::MAIN, ChainType::TESTNET}) {
             PeerManager::Options options;
             node::ApplyArgsManOptions(args, options, chain, total_ram);
@@ -64,8 +64,8 @@ BOOST_AUTO_TEST_CASE(shared_ibd_test_option_is_regtest_only)
     ArgsManager args;
     args.ForceSetArg("-test", "sharedibd");
     for (const auto& [total_ram, expected] : std::vector<std::pair<uint64_t, int>>{
-             {0, 16}, {four_gib - 1, 16}, {four_gib, 64},
-             {eight_gib - 1, 64}, {eight_gib, 128}}) {
+             {0, 16}, {four_gib - 1, 16}, {four_gib, 1024},
+             {eight_gib - 1, 1024}, {eight_gib, 2048}}) {
         PeerManager::Options options;
         node::ApplyArgsManOptions(args, options, ChainType::REGTEST, total_ram);
         BOOST_CHECK(options.regtest_shared_ibd);
@@ -88,7 +88,7 @@ BOOST_AUTO_TEST_CASE(ibd_request_budget_explicit_override_is_bounded)
     ArgsManager args;
     for (const auto& [text, expected] : std::vector<std::pair<const char*, int>>{
              {"-9223372036854775808", 16}, {"0", 16}, {"15", 16}, {"16", 16},
-             {"32", 32}, {"64", 64}, {"128", 128}, {"129", 128}, {"9223372036854775807", 128}}) {
+             {"32", 32}, {"128", 128}, {"2048", 2048}, {"2049", 2048}, {"9223372036854775807", 2048}}) {
         PeerManager::Options options;
         args.ForceSetArg("-maxibdblocksinflight", text);
         node::ApplyArgsManOptions(args, options, ChainType::MAIN, /*total_ram=*/8ULL << 30);
