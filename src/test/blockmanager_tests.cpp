@@ -257,6 +257,24 @@ BOOST_AUTO_TEST_CASE(blockmap_erase_reinsert_and_work)
     BOOST_CHECK(map.try_emplace(uint256{}).second);
 }
 
+BOOST_AUTO_TEST_CASE(blockmap_memory_knows_bucket_array)
+{
+    node::BlockMapMemory memory;
+    {
+        // Unlike in BlockMap, the destructor of this map runs. It has to give back its array.
+        node::FastBlockMap map{0, node::FastBlockHasher{}, std::equal_to<uint256>{}, node::FastBlockMap::allocator_type{memory}};
+        for (uint64_t id = 1; id <= 20000; ++id) {
+            map.try_emplace(ArithToUint256(arith_uint256{id}));
+            BOOST_REQUIRE_LE(memory.NumArrays(), 1U);
+        }
+        BOOST_CHECK_EQUAL(memory.NumArrays(), 1U);
+        map.reserve(100000);
+        BOOST_CHECK_EQUAL(memory.NumArrays(), 1U);
+        BOOST_CHECK_EQUAL(map.size(), 20000U);
+    }
+    BOOST_CHECK_EQUAL(memory.NumArrays(), 0U);
+}
+
 BOOST_AUTO_TEST_CASE(startup_height_sort_preserves_indexes)
 {
     FastRandomContext random{true};
