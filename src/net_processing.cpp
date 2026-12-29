@@ -989,6 +989,11 @@ private:
     typedef std::multimap<uint256, std::pair<NodeId, std::list<QueuedBlock>::iterator>> BlockDownloadMap;
     BlockDownloadMap mapBlocksInFlight GUARDED_BY(cs_main);
 
+    /** During IBD, every block up to this one has been requested or received. The next search for
+     *  blocks starts after it instead of walking over the whole download window again. This is only
+     *  a shortcut: a search that finds nothing is repeated from the beginning of the window. */
+    const CBlockIndex* m_ibd_search_start GUARDED_BY(cs_main){nullptr};
+
     /** When our tip was last updated. */
     std::atomic<std::chrono::seconds> m_last_tip_update{0s};
 
@@ -1478,7 +1483,16 @@ void PeerManagerImpl::FindNextBlocksToDownload(const Peer& peer, unsigned int co
         : static_cast<int>(BLOCK_DOWNLOAD_WINDOW)};
     int nWindowEnd = state->pindexLastCommonBlock->nHeight + download_window;
 
-    FindNextBlocks(vBlocks, peer, state, pindexWalk, count, nWindowEnd, &m_chainman.ActiveChain(), &nodeStaller);
+    // Outside of IBD, the window holds few blocks. Limited peers do not get all missing blocks.
+    const bool use_shortcut{m_chainman.IsInitialBlockDownload() && vBlocks.empty() && !IsLimitedPeer(peer)};
+    if (use_shortcut && m_ibd_search_start && m_ibd_search_start->nHeight > pindexWalk->nHeight && m_ibd_search_start->nHeight < nWindowEnd &&
+        state->pindexBestKnownBlock->GetAncestor(m_ibd_search_start->nHeight) == m_ibd_search_start) {
+        FindNextBlocks(vBlocks, peer, state, m_ibd_search_start, count, nWindowEnd, &m_chainman.ActiveChain());
+    }
+    // Without a result, look for blocks that are missing again, and for the peer that holds up the window.
+    if (vBlocks.empty()) FindNextBlocks(vBlocks, peer, state, pindexWalk, count, nWindowEnd, &m_chainman.ActiveChain(), &nodeStaller);
+    // The caller requests all of these blocks.
+    if (use_shortcut && !vBlocks.empty()) m_ibd_search_start = vBlocks.back();
 }
 
 void PeerManagerImpl::TryDownloadingHistoricalBlocks(const Peer& peer, unsigned int count, std::vector<const CBlockIndex*>& vBlocks, const CBlockIndex *from_tip, const CBlockIndex* target_block)
@@ -1753,6 +1767,7 @@ void PeerManagerImpl::FinalizeNode(const CNode& node)
         m_txdownloadman.DisconnectedPeer(nodeid);
     }
     if (m_txreconciliation) m_txreconciliation->ForgetPeer(nodeid);
+    m_ibd_search_start = nullptr; // The blocks requested from this peer are missing again.
     m_num_preferred_download_peers -= state->fPreferredDownload;
     m_peers_downloading_from -= (!state->vBlocksInFlight.empty());
     assert(m_peers_downloading_from >= 0);
@@ -6358,7 +6373,7 @@ bool PeerManagerImpl::SendMessages(CNode& node)
         int refill_level{inflight_limit - 1}; // Request more blocks at or below this number.
         if (ibd && m_opts.ibd_block_request_limit > MAX_BLOCKS_IN_TRANSIT_PER_PEER) {
             inflight_limit = state.m_ibd_delivery.Limit(MIN_IBD_BLOCK_REQUEST_LIMIT, m_opts.ibd_block_request_limit);
-            // Every search walks over the blocks of the download window, so request several at a time.
+            // Every search for blocks takes some time, so request several at a time.
             refill_level = inflight_limit * 3 / 4;
         }
         if (CanServeBlocks(peer) && ((sync_blocks_and_headers_from_peer && !IsLimitedPeer(peer)) || !ibd) && state.vBlocksInFlight.size() <= size_t(refill_level)) {
