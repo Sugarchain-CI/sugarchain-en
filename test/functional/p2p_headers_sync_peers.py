@@ -13,7 +13,9 @@ BATCH = 2000
 # Reached within the third message. Every regtest block has two units of work.
 FLOOR_HEIGHT = 2 * BATCH + 500
 FIRST_PASS = [0, BATCH, 2 * BATCH]
-CHAIN_LENGTH = 5 * BATCH
+# Reached within the sixth message. The second pass stores headers before it has received all of them.
+HIGH_FLOOR_HEIGHT = 5 * BATCH + 500
+CHAIN_LENGTH = 7 * BATCH
 
 
 class HeadersPeer(P2PInterface):
@@ -38,9 +40,12 @@ class HeadersSyncPeersTest(BitcoinTestFramework):
     def set_test_params(self):
         self.use_bitcoin_regtest = False
         self.setup_clean_chain = True
-        self.num_nodes = 1
+        self.num_nodes = 2
         self.work = f"-minimumchainwork={2 * FLOOR_HEIGHT:x}"
-        self.extra_args = [[self.work, "-test=sharedibd"]]
+        self.extra_args = [[self.work, "-test=sharedibd"], [f"-minimumchainwork={2 * HIGH_FLOOR_HEIGHT:x}", "-test=sharedibd"]]
+
+    def setup_network(self):
+        self.setup_nodes()
 
     def make_headers(self):
         genesis = self.nodes[0].getblockheader(self.nodes[0].getblockhash(0))
@@ -58,8 +63,8 @@ class HeadersSyncPeersTest(BitcoinTestFramework):
             headers.append(CBlockHeader(header))
         return headers
 
-    def add_peer(self):
-        return self.nodes[0].add_p2p_connection(HeadersPeer(self.headers), supports_v2_p2p=False)
+    def add_peer(self, node=0):
+        return self.nodes[node].add_p2p_connection(HeadersPeer(self.headers), supports_v2_p2p=False)
 
     def check_requests(self, peer, expected):
         def received():
@@ -115,7 +120,35 @@ class HeadersSyncPeersTest(BitcoinTestFramework):
         assert_equal(node.getpeerinfo()[1]["synced_headers"], after + BATCH)
         self.wait_until(lambda: len(node.getpeerinfo()[1]["inflight"]) > 0)
 
+        self.log.info("A peer that only sent known headers with little work is asked again")
+        node = self.nodes[1]
+        node.setmocktime(now)
+        first_pass = list(range(0, HIGH_FLOOR_HEIGHT, BATCH))
+        first = self.add_peer(node=1)
+        for start in first_pass:
+            self.wait_until(lambda: first.requests and first.requests[-1] == start)
+            first.respond(start)
+        self.check_requests(first, 2 * first_pass)
+        for start in first_pass[:-1]:
+            first.respond(start)
+        assert BATCH < node.getblockchaininfo()["headers"] < 2 * BATCH
+        second = self.add_peer(node=1)
+        second.announce(block=2500)
+        self.check_requests(second, [BATCH])
+        first.respond(first_pass[-1])
+        after = len(first_pass) * BATCH
+        assert_equal(node.getblockchaininfo()["headers"], after)
+        second.respond(BATCH)
+        self.check_requests(second, [BATCH])
+        assert_equal(node.getpeerinfo()[1]["synced_headers"], 2 * BATCH)
+        assert_equal(node.getpeerinfo()[1]["inflight"], [])
+        second.announce(block=2501)
+        self.check_requests(second, [BATCH, after])
+        second.respond(after)
+        self.wait_until(lambda: len(node.getpeerinfo()[1]["inflight"]) > 0)
+
         self.log.info("Without the initial sync policy, every announced block adds a peer")
+        node = self.nodes[0]
         self.restart_node(0, extra_args=[self.work.replace(f"{2 * FLOOR_HEIGHT:x}", f"{4 * CHAIN_LENGTH:x}")])
         node.setmocktime(now)
         peers = [self.add_peer() for _ in range(4)]

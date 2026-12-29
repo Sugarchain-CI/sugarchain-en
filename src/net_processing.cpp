@@ -4553,7 +4553,12 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             // new blocks arrive every few seconds. For the same reason, all peers would soon
             // take part in it, so limit their number.
             CNodeState& state{*Assert(State(pfrom.GetId()))};
-            if (!low_work_headers_sync && (state.fSyncStarted || (!peer.m_inv_triggered_getheaders_before_sync && !enough_headers_syncs && *best_block != m_last_block_inv_triggering_headers_sync))) {
+            // A peer that was asked before our best header had enough work may only have sent headers
+            // that we already had. Ask it again, because no blocks can be requested from it yet.
+            const auto minimum_work{m_chainman.MinimumChainWork()};
+            const bool no_useful_chain{IsDownloadingOldHeaders() && m_chainman.m_best_header->nChainWork >= minimum_work &&
+                (!state.pindexBestKnownBlock || state.pindexBestKnownBlock->nChainWork < minimum_work)};
+            if (!low_work_headers_sync && (state.fSyncStarted || no_useful_chain || (!peer.m_inv_triggered_getheaders_before_sync && !enough_headers_syncs && *best_block != m_last_block_inv_triggering_headers_sync))) {
                 const auto* start{MaybeAlignInitialHeadersSyncStart(m_chainman.m_best_header, !state.fSyncStarted && can_align)};
                 if (MaybeSendGetHeaders(pfrom, GetLocator(start), peer)) {
                     LogDebug(BCLog::NET, "getheaders (%d) %s to peer=%d\n",
