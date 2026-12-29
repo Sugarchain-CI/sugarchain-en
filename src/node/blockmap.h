@@ -7,13 +7,16 @@
 #include <chain.h>
 #include <support/allocators/pool.h>
 #include <util/hasher.h>
+#include <cstddef>
 #include <iterator>
 #include <memory>
+#include <new>
 #include <tuple>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace node {
 // Same hash value as BlockHasher. Keep the node-layout optimization local
@@ -21,12 +24,75 @@ namespace node {
 struct FastBlockHasher {
     size_t operator()(const uint256& hash) const noexcept { return ReadLE64(hash.begin()); }
 };
+
+/** Owns all memory of a FastBlockMap, so that it can be released without the map.
+ *
+ * The destructor of the map would visit every node. That takes a minute with the 46 million blocks
+ * of mainnet, if they are in the page file at shutdown.
+ */
+class BlockMapMemory
+{
+    static constexpr std::size_t MAX_NODE_SIZE{512};
+    static constexpr std::size_t NODE_ALIGNMENT{8};
+    struct Array {
+        void* memory;
+        std::align_val_t alignment;
+    };
+    //! The nodes.
+    PoolResource<MAX_NODE_SIZE, NODE_ALIGNMENT> m_nodes;
+    //! The bucket array, which is too large for the pool. While the map grows, there are two.
+    std::vector<Array> m_arrays;
+
+    static bool IsNode(std::size_t bytes, std::size_t alignment) { return bytes <= MAX_NODE_SIZE && alignment <= NODE_ALIGNMENT; }
+
+public:
+    BlockMapMemory() = default;
+    BlockMapMemory(const BlockMapMemory&) = delete;
+    BlockMapMemory& operator=(const BlockMapMemory&) = delete;
+    ~BlockMapMemory()
+    {
+        for (const auto& array : m_arrays) ::operator delete(array.memory, array.alignment);
+    }
+    void* Allocate(std::size_t bytes, std::size_t alignment)
+    {
+        if (IsNode(bytes, alignment)) return m_nodes.Allocate(bytes, alignment);
+        // Reserve the entry first, so that nothing can fail after the allocation.
+        m_arrays.reserve(m_arrays.size() + 1);
+        m_arrays.push_back({::operator new(bytes, std::align_val_t{alignment}), std::align_val_t{alignment}});
+        return m_arrays.back().memory;
+    }
+    void Deallocate(void* memory, std::size_t bytes, std::size_t alignment) noexcept
+    {
+        if (IsNode(bytes, alignment)) return m_nodes.Deallocate(memory, bytes, alignment);
+        std::erase_if(m_arrays, [memory](const Array& array) { return array.memory == memory; });
+        ::operator delete(memory, std::align_val_t{alignment});
+    }
+    std::size_t NumArrays() const { return m_arrays.size(); }
+};
+
+template <class T>
+class BlockMapAllocator
+{
+    BlockMapMemory* m_memory;
+    template <class U> friend class BlockMapAllocator;
+
+public:
+    using value_type = T;
+    explicit BlockMapAllocator(BlockMapMemory& memory) noexcept : m_memory{&memory} {}
+    template <class U>
+    BlockMapAllocator(const BlockMapAllocator<U>& other) noexcept : m_memory{other.m_memory} {}
+    T* allocate(std::size_t n) { return static_cast<T*>(m_memory->Allocate(n * sizeof(T), alignof(T))); }
+    void deallocate(T* memory, std::size_t n) noexcept { m_memory->Deallocate(memory, n * sizeof(T), alignof(T)); }
+    template <class U>
+    bool operator==(const BlockMapAllocator<U>& other) const noexcept { return m_memory == other.m_memory; }
+};
+
 using FastBlockMap = std::unordered_map<uint256, CBlockIndex, FastBlockHasher,
-    std::equal_to<uint256>, PoolAllocator<std::pair<const uint256, CBlockIndex>, 512, 8>>;
+    std::equal_to<uint256>, BlockMapAllocator<std::pair<const uint256, CBlockIndex>>>;
 
 /** Select one backend before loading any indexes. The reference backend retains
  * the pre-PR #10 map type for differential tests. Both production startup modes
- * use the standard map with the existing pool allocator and a local non-throwing
+ * use the standard map with the existing pool for its nodes and a local non-throwing
  * version of the same hash. No custom object storage or disk trust is involved.
  */
 class BlockMap {
@@ -34,9 +100,14 @@ public:
     using Legacy = std::unordered_map<uint256, CBlockIndex, BlockHasher>;
     using value_type = Legacy::value_type;
 private:
-    // Destruction order keeps the pool alive until all map nodes are freed.
-    std::unique_ptr<PoolResource<512, 8>> m_fast_resource;
-    std::variant<Legacy, std::unique_ptr<FastBlockMap>> m_backend;
+    /** Releases the map object, but does not run its destructor. BlockMapMemory releases the rest. */
+    struct SkipDestructor {
+        static_assert(std::is_trivially_destructible_v<FastBlockMap::value_type>);
+        void operator()(FastBlockMap* map) const { ::operator delete(static_cast<void*>(map)); }
+    };
+    // Outlives the map, which uses this memory.
+    std::unique_ptr<BlockMapMemory> m_fast_memory;
+    std::variant<Legacy, std::unique_ptr<FastBlockMap, SkipDestructor>> m_backend;
 
     template <class F> decltype(auto) Visit(F&& function)
     {
@@ -95,9 +166,9 @@ public:
     explicit BlockMap(bool fast = false)
     {
         if (fast) {
-            m_fast_resource = std::make_unique<PoolResource<512, 8>>();
-            m_backend.emplace<1>(std::make_unique<FastBlockMap>(
-                0, FastBlockHasher{}, std::equal_to<uint256>{}, FastBlockMap::allocator_type{m_fast_resource.get()}));
+            m_fast_memory = std::make_unique<BlockMapMemory>();
+            m_backend.emplace<1>(new FastBlockMap(
+                0, FastBlockHasher{}, std::equal_to<uint256>{}, FastBlockMap::allocator_type{*m_fast_memory}));
         }
     }
     BlockMap(const BlockMap&) = delete;
