@@ -72,6 +72,11 @@ ThresholdState AbstractThresholdConditionChecker::GetStateFor(const CBlockIndex*
             cache[pindexPrev] = ThresholdState::DEFINED;
             break;
         }
+        if (pindexPrev->nHeight < FirstSignalHeight() && pindexPrev->GetMedianTimePast() < nTimeTimeout) {
+            // Optimization: don't recompute down further, as no earlier block signals and none reaches the timeout
+            cache[pindexPrev] = ThresholdState::STARTED;
+            break;
+        }
         vToCompute.push_back(pindexPrev);
         pindexPrev = pindexPrev->GetAncestor(pindexPrev->nHeight - nPeriod);
     }
@@ -328,6 +333,7 @@ public:
     int64_t EndTime() const override { return std::numeric_limits<int64_t>::max(); }
     int Period() const override { return period; }
     int Threshold() const override { return threshold; }
+    int FirstSignalHeight() const override { return m_params.MinBIP9WarningHeight; }
 
     int CountSignals(const CBlockIndex* pindex) const override
     {
