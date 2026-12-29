@@ -9,10 +9,14 @@
 #include <hash.h>
 #include <net.h>
 #include <signet.h>
+#include <streams.h>
+#include <test/data/sugarchain_headers.raw.h>
 #include <uint256.h>
 #include <util/chaintype.h>
+#include <util/strencodings.h>
 #include <validation.h>
 
+#include <algorithm>
 #include <string>
 
 #include <test/util/setup_common.h>
@@ -80,6 +84,51 @@ BOOST_AUTO_TEST_CASE(subsidy_limit_test)
     }
     // 12,500,000 * (2^32 + 2^31 + ... + 1), in base units.
     BOOST_CHECK_EQUAL(nSum, CAmount{107374182387500000});
+}
+
+// ConnectBlock() skips the BIP30 check on the known chain, because BIP34 makes every coinbase unique.
+// That requires that no coinbase from before BIP34 can be repeated below BIP30RecheckHeight.
+BOOST_AUTO_TEST_CASE(mainnet_coinbases_from_before_bip34)
+{
+    const auto params{CreateChainParams(ArgsManager{}, ChainType::MAIN)};
+    const auto& consensus{params->GetConsensus()};
+    const auto starts_like = [](const CScript& script, int height) {
+        const CScript start{CScript{} << height};
+        return script.size() >= start.size() && std::equal(start.begin(), start.end(), script.begin());
+    };
+    const auto repeated_later = [&](const CScript& script) {
+        // Numbers of one, two, three and four bytes.
+        for (int height : {17, 127, 128, 32767, 32768, 8388607, 8388608, consensus.BIP30RecheckHeight - 1}) {
+            BOOST_REQUIRE_GE(height, consensus.BIP34Height);
+            if (starts_like(script, height)) return true;
+        }
+        return false;
+    };
+    const auto& genesis{params->GenesisBlock().vtx.at(0)->vin.at(0).scriptSig};
+    BOOST_CHECK(!repeated_later(genesis));
+    BOOST_CHECK(starts_like(genesis, consensus.BIP30RecheckHeight));
+
+    DataStream stream{test::data::sugarchain_headers};
+    for (int height{1}; height <= consensus.BIP34Height; ++height) {
+        CBlockHeader header;
+        stream >> header;
+        const auto pubkey{height <= 7 ? "0267e719468109813a051f8e95a67fe3644fc99d3e6bcccfa00badd1776e58db58" :
+                          height == 8 ? "0324601ff125fdf974eef169d4aaacbb3003185f154828ca46002a58d630717fc3" :
+                          height <= 12 ? "0219464f012ab083b4db107d2cf0ca1908733e37e2c06726728c1bb2550103a4eb" :
+                                         "031ac3a7dd5f9d331effbcb0037f29b56b77655e1e6e7627baeb74b1d5bb18f970"};
+        CMutableTransaction coinbase;
+        coinbase.vin.resize(1);
+        coinbase.vin[0].scriptSig = CScript{} << height << std::vector<unsigned char>{1};
+        coinbase.vout.emplace_back(CAmount{1} << 32, CScript{} << ParseHex(pubkey) << OP_CHECKSIG);
+        coinbase.vout.emplace_back(0, CScript{} << OP_RETURN << ParseHex("aa21a9ede2f61c3f71d1defd3fa999dfa36953755c690689799962b48bebd836974e8cf9"));
+        // Each of these blocks has one transaction, so this is the coinbase of the real block.
+        BOOST_CHECK(coinbase.GetHash().ToUint256() == header.hashMerkleRoot);
+        if (height < consensus.BIP34Height) {
+            BOOST_CHECK(!repeated_later(coinbase.vin[0].scriptSig));
+        } else {
+            BOOST_CHECK(header.GetHash() == consensus.BIP34Hash);
+        }
+    }
 }
 
 BOOST_AUTO_TEST_CASE(signet_parse_tests)

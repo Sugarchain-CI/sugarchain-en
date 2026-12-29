@@ -98,6 +98,9 @@ struct Params {
     /** Block height and hash at which BIP34 becomes active */
     int BIP34Height;
     uint256 BIP34Hash;
+    /** Lowest height at which a coinbase could repeat one from before BIP34Height, if the chain contains
+     * BIP34Hash. BIP30 has to be checked again from there on, see ConnectBlock(). */
+    int BIP30RecheckHeight{1983702};
     /** Block height at which BIP65 becomes active */
     int BIP65Height;
     /** Block height at which BIP66 becomes active */
