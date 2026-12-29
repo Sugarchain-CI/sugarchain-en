@@ -94,6 +94,9 @@ public:
         consensus.nSubsidyHalvingInterval = SUGARCHAIN_SUBSIDY_HALVING_INTERVAL;
         consensus.BIP34Height = 17;
         consensus.BIP34Hash = uint256{"72e36f3fcdf98d3625dfe03f28a914c513b913231e479d53fc22e5e46cf5b585"};
+        // The coinbases of the blocks 1 to 16 start with OP_1 to OP_16. No later coinbase can start like
+        // that. Only the genesis coinbase starts with a larger number, which is this height.
+        consensus.BIP30RecheckHeight = 486604799;
         consensus.BIP65Height = 0;
         consensus.BIP66Height = 0;
         consensus.CSVHeight = 0;
