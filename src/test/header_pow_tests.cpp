@@ -1002,6 +1002,51 @@ BOOST_AUTO_TEST_CASE(startup_progress_handles_empty_small_and_interrupted_indexe
 #endif
 }
 
+BOOST_AUTO_TEST_CASE(startup_estimates_size_of_large_index)
+{
+    const auto regtest{CreateChainParams(m_args, ChainType::REGTEST)};
+    // The largest index that is counted, and larger ones.
+    for (const unsigned count : {65'536U, 65'537U, 100'000U}) {
+        std::vector<uint256> hashes;
+        std::vector<std::unique_ptr<CBlockIndex>> indexes;
+        std::vector<const CBlockIndex*> entries;
+        hashes.reserve(count);
+        CBlockHeader header{regtest->GenesisBlock()};
+        for (unsigned i{0}; i < count; ++i) {
+            ++header.nTime;
+            while (!CheckProofOfWorkImpl(header.GetHash(), header.nBits, regtest->GetConsensus())) ++header.nNonce;
+            hashes.push_back(header.GetHash());
+            indexes.push_back(std::make_unique<CBlockIndex>(header));
+            indexes.back()->phashBlock = &hashes.back();
+            entries.push_back(indexes.back().get());
+        }
+        kernel::BlockTreeDB db{DBParams{.path = "", .cache_bytes = 1 << 20, .memory_only = true}};
+        WITH_LOCK(cs_main, db.WriteBatchSync({}, 0, entries));
+
+        std::vector<std::string> messages;
+        boost::signals2::scoped_connection capture{uiInterface.InitMessage_connect([&](const std::string& message) { messages.push_back(message); })};
+        node::BlockMap loaded{true};
+        const auto insert{[&](const uint256& hash) -> CBlockIndex* {
+            if (hash.IsNull()) return nullptr;
+            const auto it{loaded.try_emplace(hash).first};
+            it->second.phashBlock = &it->first;
+            return &it->second;
+        }};
+        uint64_t reserved{0};
+        const auto reserve{[&](uint64_t total) { reserved = total; }};
+        BOOST_CHECK(WITH_LOCK(cs_main, return db.LoadBlockIndexGuts(regtest->GetConsensus(), insert, m_interrupt, 1, false, reserve, true, &notifications)));
+
+        // Block hashes are the same in every run, so the estimate is as well. It has an error of 0.4% on average.
+        if (count == 65'536) BOOST_CHECK_EQUAL(reserved, count);
+        BOOST_CHECK_GT(reserved, count * 0.98);
+        BOOST_CHECK_LT(reserved, count * 1.02);
+        BOOST_CHECK_EQUAL(messages.front(), "Counting block index entries...");
+        const std::string number{strprintf("%u,%03u", count / 1000, count % 1000)};
+        BOOST_CHECK_EQUAL(messages.back(), strprintf("Loading block index: %s / %s (100%%)", number, number));
+        BOOST_CHECK(std::ranges::all_of(hashes, [&](const auto& hash) { return loaded.contains(hash); }));
+    }
+}
+
 BOOST_AUTO_TEST_CASE(invalid_first_and_later_proofs_have_bounded_speculation)
 {
     HeaderPoWVerifier verifier{8};

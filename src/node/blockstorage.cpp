@@ -7,6 +7,7 @@
 #include <arith_uint256.h>
 #include <chain.h>
 #include <consensus/params.h>
+#include <crypto/common.h>
 #include <crypto/hex_base.h>
 #include <dbwrapper.h>
 #include <flatfile.h>
@@ -89,6 +90,9 @@ std::string FormatGroupedCount(uint64_t count)
     for (size_t pos = result.size(); pos > 3; pos -= 3) result.insert(pos - 3, 1, ',');
     return result;
 }
+
+//! The size of a larger block index is estimated instead of counted.
+constexpr uint64_t MAX_COUNTED_INDEX_ENTRIES{65'536};
 } // namespace
 
 static constexpr uint8_t DB_BLOCK_FILES{'f'};
@@ -339,6 +343,7 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
         else if (log) LogInfo("%s", message);
     };
     uint64_t total_entries{0};
+    bool estimated{false};
     if (startup_optimizations) {
         startup_message("Counting block index entries...", true);
         {
@@ -348,11 +353,25 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
             // Inspect only serialized keys; do not read values or construct indexes.
             while (count_cursor->Valid() && count_cursor->KeyHasPrefix(DB_BLOCK_INDEX, 1 + uint256::size())) {
                 if (interrupt) return false;
+                if (total_entries == MAX_COUNTED_INDEX_ENTRIES) {
+                    // Counting all entries reads the whole database, and loading them reads it again.
+                    // Block hashes are distributed evenly, so the first key that is not counted tells
+                    // which share of all entries has been counted. The result is precise to about 0.4%.
+                    std::pair<uint8_t, uint256> key;
+                    if (!count_cursor->GetKey(key, /*direct_read=*/true)) return false;
+                    const double share{static_cast<double>(ReadBE64(key.second.begin())) * 0x1p-64};
+                    if (share * std::numeric_limits<uint32_t>::max() > total_entries) {
+                        total_entries = static_cast<uint64_t>(total_entries / share);
+                        total_entries -= total_entries % 1000;
+                        estimated = true;
+                        break;
+                    }
+                }
                 ++total_entries;
                 count_cursor->Next();
             }
         }
-        LogInfo("Counted %s block index entries", FormatGroupedCount(total_entries));
+        LogInfo("%s %s block index entries", estimated ? "Estimated" : "Counted", FormatGroupedCount(total_entries));
         if (reserveBlockIndex) reserveBlockIndex(total_entries);
     }
     std::unique_ptr<CDBIterator> pcursor(NewIterator());
@@ -498,6 +517,11 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
 
     if (parallel_pow && !flush_pow()) return false;
     if (startup_optimizations) {
+        if (estimated) {
+            // There is no number to compare with, so make sure that the end was not an error.
+            pcursor->CheckStatus();
+            total_entries = processed;
+        }
         if (processed != total_entries) return false;
         log_progress(100);
     } else if (processed % 2000 != 0) {
