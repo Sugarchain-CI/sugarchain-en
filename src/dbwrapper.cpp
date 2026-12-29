@@ -24,6 +24,7 @@
 #include <util/log.h>
 #include <util/obfuscation.h>
 #include <util/strencodings.h>
+#include <util/syserror.h>
 
 #include <algorithm>
 #include <cassert>
@@ -36,6 +37,9 @@
 #ifdef __linux__
 #include <fcntl.h>
 #include <unistd.h>
+#endif
+#ifdef WIN32
+#include <windows.h>
 #endif
 
 #ifdef __linux__
@@ -80,6 +84,59 @@ public:
             *result = new ReclaimingReadFile{std::move(file), name};
         }
         return status;
+    }
+};
+} // namespace
+#endif
+
+#ifdef WIN32
+namespace {
+// LevelDB maps table files into memory. Windows keeps every page that was read this way in the
+// working set of the process. The tables of a large database push other memory into the page file,
+// where it has to be read again. So read the tables into buffers, like LevelDB does without mappings.
+class UnmappedReadFile final : public leveldb::RandomAccessFile
+{
+    const HANDLE m_handle;
+    const std::string m_name;
+public:
+    UnmappedReadFile(HANDLE handle, std::string name) : m_handle{handle}, m_name{std::move(name)} {}
+    ~UnmappedReadFile() override { ::CloseHandle(m_handle); }
+    leveldb::Status Read(uint64_t offset, size_t size, leveldb::Slice* result, char* scratch) const override
+    {
+        OVERLAPPED position{};
+        position.Offset = static_cast<DWORD>(offset);
+        position.OffsetHigh = static_cast<DWORD>(offset >> 32);
+        DWORD bytes_read{0};
+        if (!::ReadFile(m_handle, scratch, static_cast<DWORD>(size), &bytes_read, &position)) {
+            const DWORD error{::GetLastError()};
+            if (error != ERROR_HANDLE_EOF) {
+                *result = {};
+                return leveldb::Status::IOError(m_name, Win32ErrorString(error));
+            }
+        }
+        *result = {scratch, bytes_read};
+        return leveldb::Status::OK();
+    }
+    std::string GetName() const override { return m_name; }
+};
+
+class UnmappedReadEnv final : public leveldb::EnvWrapper
+{
+public:
+    UnmappedReadEnv() : leveldb::EnvWrapper{leveldb::Env::Default()} {}
+    leveldb::Status NewRandomAccessFile(const std::string& name, leveldb::RandomAccessFile** result) override
+    {
+        *result = nullptr;
+        const HANDLE handle{::CreateFileW(fs::PathFromString(name).wstring().c_str(), GENERIC_READ, FILE_SHARE_READ,
+            /*lpSecurityAttributes=*/nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, /*hTemplateFile=*/nullptr)};
+        if (handle == INVALID_HANDLE_VALUE) {
+            const DWORD error{::GetLastError()};
+            const auto message{Win32ErrorString(error)};
+            return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ?
+                leveldb::Status::NotFound(name, message) : leveldb::Status::IOError(name, message);
+        }
+        *result = new UnmappedReadFile{handle, name};
+        return leveldb::Status::OK();
     }
 };
 } // namespace
@@ -283,6 +340,13 @@ CDBWrapper::CDBWrapper(const DBParams& params)
         DBContext().penv = new ReclaimingReadEnv;
         DBContext().options.env = DBContext().penv;
         LogDebug(BCLog::LEVELDB, "LevelDB inactive read-cache reclamation enabled (table_cache=0).\n");
+    }
+#elif defined(WIN32)
+    if (params.reclaim_read_cache && !params.memory_only) {
+        // The table cache keeps its size, because it holds open files instead of mappings.
+        DBContext().penv = new UnmappedReadEnv;
+        DBContext().options.env = DBContext().penv;
+        LogDebug(BCLog::LEVELDB, "LevelDB reads tables without mapping them.\n");
     }
 #endif
     if (params.memory_only) {
