@@ -45,7 +45,7 @@ struct DBParams {
     bool obfuscate = false;
     //! Passed-through options.
     DBOptions options{};
-    //! Release inactive read-table mappings and clean file cache (Linux only).
+    //! Release inactive read-table mappings and clean file cache (Linux), or do not map tables at all (Windows).
     bool reclaim_read_cache = false;
 };
 
