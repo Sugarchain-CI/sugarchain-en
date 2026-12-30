@@ -267,7 +267,8 @@ BOOST_FIXTURE_TEST_CASE(mainnet_future_header_keeps_accepted_headers_available, 
         WriteCompactSize(writer, headers.size());
         for (const auto& header : headers) writer << header << uint8_t{0};
         connman.FlushSendBuffer(peer);
-        BOOST_REQUIRE(connman.ReceiveMsgFrom(peer, std::move(message)));
+        const bool received{connman.ReceiveMsgFrom(peer, std::move(message))};
+        BOOST_REQUIRE(received);
         peer.fPauseSend = false;
         (void)connman.ProcessMessagesOnce(peer);
         CNodeStateStats stats;
