@@ -1010,6 +1010,14 @@ and TSan passes four message/cache/pool concurrency cases (28 assertions).
 The localhost mainnet functional test passes with unchanged minimum chainwork,
 invalid-proof rejection, block-body checks and restart.
 
+Update, December 2026: the header message path no longer uses this gate. Headers
+loaded from disk carry no current-process evidence, so after a restart each
+repetition of such a message still cost up to 2000 yespower calls. The path now
+skips the headers that the block index already holds and proves only the rest.
+`AcceptBlockHeader()` does not check the proof of known headers either, and a
+skipped header creates no proof evidence. Block reception and disk reads keep the
+gate. The measurements above describe the earlier design.
+
 ### Rejected scratch-layout and compiler experiments
 
 Additional worker-count exploration is closed: the production cap remains 8,

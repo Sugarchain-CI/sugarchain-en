@@ -440,7 +440,7 @@ void SendCoinsDialog::presentPSBT(PartiallySignedTransaction& psbtx)
     case QMessageBox::Discard:
         break;
     default:
-        assert(false);
+        break; // An external shutdown hid the box.
     } // msgBox.exec()
 }
 

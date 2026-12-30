@@ -87,7 +87,12 @@ BOOST_FIXTURE_TEST_CASE(mainnet_block_timeout_queued_body, TestingSetup)
         BOOST_REQUIRE_EQUAL(inflight.vHeightInFlight.size(), 1);
         connman.FlushSendBuffer(peer);
 
-        const auto deadline{requested + 5s};
+        const auto deadline{requested + 10min};
+        // A block in transit must not time out after a few five-second block intervals.
+        SetMockTime(deadline - 1s);
+        BOOST_REQUIRE(peerman.SendMessages(peer));
+        BOOST_REQUIRE(!peer.fDisconnect);
+
         auto received{deadline - 1s};
         if (receipt == Receipt::DEADLINE) received = deadline;
         if (receipt == Receipt::LATE) received = deadline + 1s;

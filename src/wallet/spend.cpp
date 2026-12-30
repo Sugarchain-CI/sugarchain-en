@@ -1452,6 +1452,11 @@ util::Result<CreatedTransactionResult> CreateTransaction(
         return util::Error{_("Transaction amounts must not be negative")};
     }
 
+    if (!wallet.IsDestinationSupported(coin_control.destChange) ||
+        std::any_of(vecSend.cbegin(), vecSend.cend(), [&](const auto& recipient){ return !wallet.IsDestinationSupported(recipient.dest); })) {
+        return util::Error{_("Taproot is not active on this network. Anyone could spend coins sent to a Taproot address.")};
+    }
+
     LOCK(wallet.cs_wallet);
 
     auto res = CreateTransactionInternal(wallet, vecSend, change_pos, coin_control, sign);

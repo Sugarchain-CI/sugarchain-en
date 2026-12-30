@@ -2609,6 +2609,12 @@ bool CWallet::IsOutputTypeSupported(const OutputType type) const
            consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime != Consensus::BIP9Deployment::NEVER_ACTIVE;
 }
 
+bool CWallet::IsDestinationSupported(const CTxDestination& dest) const
+{
+    // Without the Taproot rules, a Taproot output needs no signature.
+    return !std::holds_alternative<WitnessV1Taproot>(dest) || IsOutputTypeSupported(OutputType::BECH32M);
+}
+
 util::Result<CTxDestination> CWallet::GetNewDestination(const OutputType type, const std::string& label)
 {
     LOCK(cs_wallet);

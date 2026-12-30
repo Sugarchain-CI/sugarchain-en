@@ -6,6 +6,7 @@
 #include <consensus/validation.h>
 #include <kernel/disconnected_transactions.h>
 #include <node/blockstorage.h>
+#include <node/chainstate.h>
 #include <node/chainstatemanager_args.h>
 #include <node/kernel_notifications.h>
 #include <node/utxo_snapshot.h>
@@ -19,13 +20,16 @@
 #include <test/util/setup_common.h>
 #include <test/util/validation.h>
 #include <uint256.h>
+#include <util/chaintype.h>
 #include <util/result.h>
+#include <util/time.h>
 #include <util/vector.h>
 #include <validation.h>
 #include <validationinterface.h>
 
 #include <tinyformat.h>
 
+#include <chrono>
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
@@ -1013,6 +1017,23 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager_args, BasicTestingSetup)
 
     BOOST_CHECK(!get_opts({"-minimumchainwork=xyz"}));                                                               // invalid hex characters
     BOOST_CHECK(!get_opts({"-minimumchainwork=01234567890123456789012345678901234567890123456789012345678901234"})); // > 64 hex chars
+}
+
+BOOST_AUTO_TEST_CASE(mainnet_startup_tolerates_slow_clock)
+{
+    // New Mainnet headers may be at most 60 seconds ahead of the local clock, but
+    // the startup check allows two hours. A failure here makes the GUI offer to
+    // rebuild the block database.
+    BOOST_REQUIRE(Params().GetChainType() == ChainType::MAIN);
+    BOOST_REQUIRE_EQUAL(Params().GetConsensus().max_future_block_time, 60);
+    auto& chainman{*Assert(m_node.chainman)};
+    const std::chrono::seconds tip_time{WITH_LOCK(::cs_main, return chainman.ActiveTip()->GetBlockTime())};
+
+    SetMockTime(tip_time - std::chrono::hours{2});
+    BOOST_CHECK(std::get<0>(node::VerifyLoadedChainstate(chainman, {})) == node::ChainstateLoadStatus::SUCCESS);
+
+    SetMockTime(tip_time - std::chrono::hours{2} - std::chrono::seconds{1});
+    BOOST_CHECK(std::get<0>(node::VerifyLoadedChainstate(chainman, {})) == node::ChainstateLoadStatus::FAILURE);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

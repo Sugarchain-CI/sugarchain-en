@@ -4263,6 +4263,16 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
                                  strprintf("rejected nVersion=0x%08x block", block.nVersion));
     }
 
+    // Sugarchain rejects versions below the BIP9 top bits once segwit is active,
+    // which is every block after genesis. The comparison is signed, as in the
+    // official client, so negative versions are rejected as well. Regtest keeps
+    // Bitcoin's rules.
+    if (consensusParams.fYespowerSugar && block.nVersion < VERSIONBITS_TOP_BITS &&
+        DeploymentActiveAfter(pindexPrev, chainman, Consensus::DEPLOYMENT_SEGWIT)) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, strprintf("bad-version(0x%08x)", block.nVersion),
+                             strprintf("rejected nVersion=0x%08x block", block.nVersion));
+    }
+
     return true;
 }
 

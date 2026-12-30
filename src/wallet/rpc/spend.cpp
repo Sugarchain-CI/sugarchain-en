@@ -1443,6 +1443,12 @@ RPCHelpMan sendall()
             }
 
             CMutableTransaction rawTx{ConstructTransaction(options["inputs"], recipient_key_value_pairs, options["locktime"], rbf, coin_control.m_version)};
+            for (const CTxOut& output : rawTx.vout) {
+                CTxDestination dest;
+                if (ExtractDestination(output.scriptPubKey, dest) && !pwallet->IsDestinationSupported(dest)) {
+                    throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY, "Taproot is not active on this network. Anyone could spend coins sent to a Taproot address.");
+                }
+            }
             LOCK(pwallet->cs_wallet);
 
             CAmount total_input_value(0);
